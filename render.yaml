@@ -1,0 +1,37 @@
+# Render Blueprint: Dashboard → New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: spendly-api
+    runtime: python
+    region: frankfurt          # closest Render region to Ireland
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: BANK_COUNTRY
+        value: IE
+      # secrets: you type these in the Render dashboard (never committed)
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: TOKEN_KEY
+        sync: false
+      - key: ENABLEBANKING_APP_ID
+        sync: false
+      - key: ENABLEBANKING_PRIVATE_KEY
+        sync: false
+      - key: ENABLEBANKING_REDIRECT_URI
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: APP_URLS
+        sync: false

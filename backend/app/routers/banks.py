@@ -81,7 +81,8 @@ def connect(bank: str = Query(..., description="Bank name from /banks/providers"
             user: CurrentUser = Depends(current_user)):
     """Step 1: give the app a link to the bank's login page."""
     _require_config()
-    if not SAFE_RETURN.match(return_to):
+    web_apps = [u.strip().rstrip("/") + "/" for u in settings.app_urls.split(",") if u.strip()]
+    if not (SAFE_RETURN.match(return_to) or any(return_to.startswith(u) for u in web_apps)):
         raise HTTPException(400, "return_to must point back to the Spendly app")
     country = (country or settings.bank_country).upper()
     state = jwt.encode(

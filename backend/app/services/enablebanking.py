@@ -17,7 +17,10 @@ def _app_token() -> str:
     now = int(time.time())
     if _jwt_cache["token"] and _jwt_cache["exp"] - now > 300:
         return _jwt_cache["token"]
-    key = Path(settings.enablebanking_key_path).expanduser().read_text()
+    if settings.enablebanking_private_key:  # pasted into an env var: "\n" may arrive as literal backslash-n
+        key = settings.enablebanking_private_key.replace("\\n", "\n")
+    else:
+        key = Path(settings.enablebanking_key_path).expanduser().read_text()
     token = jwt.encode(
         {"iss": "enablebanking.com", "aud": "api.enablebanking.com", "iat": now, "exp": now + 3600},
         key, algorithm="RS256", headers={"kid": settings.enablebanking_app_id},

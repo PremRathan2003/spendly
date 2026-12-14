@@ -31,7 +31,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   const token = data.session?.access_token;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 70000); // allows for the free server waking up (~1 min)
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
