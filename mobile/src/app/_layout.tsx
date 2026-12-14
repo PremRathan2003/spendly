@@ -10,6 +10,7 @@ import {
   Inter_700Bold,
 } from "@expo-google-fonts/inter";
 import { ThemeProvider, useTheme } from "@/context/ThemeContext";
+import { DataProvider } from "@/context/DataContext";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -24,7 +25,9 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <ThemedStack />
+      <DataProvider>
+        <ThemedStack />
+      </DataProvider>
     </ThemeProvider>
   );
 }

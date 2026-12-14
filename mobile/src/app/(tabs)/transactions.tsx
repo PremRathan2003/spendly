@@ -1,0 +1,82 @@
+import { useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { Plus, Search, SearchX } from "lucide-react-native";
+import { Screen } from "@/components/layout/Screen";
+import { AddTransactionSheet } from "@/components/finance/AddTransactionSheet";
+import { TransactionRow } from "@/components/finance/TransactionRow";
+import { AppText } from "@/components/ui/AppText";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Input } from "@/components/ui/Input";
+import { CATEGORIES } from "@/constants/categories";
+import { spacing } from "@/constants/theme";
+import { useData } from "@/context/DataContext";
+import { useTheme } from "@/context/ThemeContext";
+import type { Txn } from "@/data/types";
+import { relativeDay } from "@/lib/date";
+import { formatSigned } from "@/lib/format";
+
+type Filter = "all" | "expense" | "income";
+
+export default function Transactions() {
+  const { colors } = useTheme();
+  const { transactions } = useData();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [limit, setLimit] = useState(20); // number of days shown
+  const [adding, setAdding] = useState(false);
+
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const out: { date: string; items: Txn[]; total: number }[] = [];
+    for (const t of transactions) {
+      if (filter === "expense" && t.amount >= 0) continue;
+      if (filter === "income" && t.amount < 0) continue;
+      if (q && !t.description.toLowerCase().includes(q) && !CATEGORIES[t.category].label.toLowerCase().includes(q)) continue;
+      const last = out[out.length - 1];
+      if (last && last.date === t.date) { last.items.push(t); last.total += t.amount; }
+      else out.push({ date: t.date, items: [t], total: t.amount });
+    }
+    return out;
+  }, [transactions, query, filter]);
+
+  return (
+    <Screen title="Transactions" subtitle="Everything in and out"
+      right={<Button title="Add" onPress={() => setAdding(true)} icon={<Plus size={18} color={colors.onAccent} />} />}>
+      <Input icon={<Search size={18} color={colors.muted} />} placeholder="Search by name or category"
+        value={query} onChangeText={setQuery} autoCorrect={false} />
+      <View style={styles.chips}>
+        <Chip label="All" selected={filter === "all"} onPress={() => setFilter("all")} />
+        <Chip label="Expenses" selected={filter === "expense"} onPress={() => setFilter("expense")} />
+        <Chip label="Income" selected={filter === "income"} onPress={() => setFilter("income")} />
+      </View>
+
+      {groups.length === 0 ? (
+        <EmptyState icon={<SearchX size={26} color={colors.muted} />} title="No matching transactions"
+          text="Try a different search or filter." />
+      ) : (
+        groups.slice(0, limit).map((g) => (
+          <View key={g.date} style={{ gap: spacing.sm }}>
+            <View style={styles.dayHeader}>
+              <AppText variant="label" color="muted">{relativeDay(g.date)}</AppText>
+              <AppText variant="caption" color="muted" numeric>{formatSigned(g.total)}</AppText>
+            </View>
+            <Card padded={false}>
+              {g.items.map((t, i) => <TransactionRow key={t.id} txn={t} meta="account" last={i === g.items.length - 1} />)}
+            </Card>
+          </View>
+        ))
+      )}
+
+      {groups.length > limit && <Button title="Show more" variant="secondary" onPress={() => setLimit((l) => l + 20)} />}
+      <AddTransactionSheet visible={adding} onClose={() => setAdding(false)} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
+  dayHeader: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: spacing.xs },
+});

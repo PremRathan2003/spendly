@@ -1,0 +1,15 @@
+export type CategoryKey =
+  | "groceries" | "eatingOut" | "transport" | "rent" | "bills"
+  | "subscriptions" | "shopping" | "income" | "other";
+
+export type Txn = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  description: string;
+  amount: number; // negative = expense, positive = income
+  category: CategoryKey;
+  accountId: string;
+};
+
+export type Account = { id: string; name: string; type: string; balance: number; color: string };
+export type Budget = { category: CategoryKey; limit: number };
