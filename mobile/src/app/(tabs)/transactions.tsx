@@ -4,6 +4,7 @@ import { Plus, Search, SearchX } from "lucide-react-native";
 import { Screen } from "@/components/layout/Screen";
 import { AddTransactionSheet } from "@/components/finance/AddTransactionSheet";
 import { TransactionRow } from "@/components/finance/TransactionRow";
+import { TransactionSheet } from "@/components/finance/TransactionSheet";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -13,8 +14,8 @@ import { Input } from "@/components/ui/Input";
 import { CATEGORIES } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
-import { useTheme } from "@/context/ThemeContext";
 import type { Txn } from "@/data/types";
+import { useTheme } from "@/context/ThemeContext";
 import { relativeDay } from "@/lib/date";
 import { formatSigned } from "@/lib/format";
 
@@ -27,6 +28,7 @@ export default function Transactions() {
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(20); // number of days shown
   const [adding, setAdding] = useState(false);
+  const [selected, setSelected] = useState<Txn | null>(null);
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -64,7 +66,7 @@ export default function Transactions() {
               <AppText variant="caption" color="muted" numeric>{formatSigned(g.total)}</AppText>
             </View>
             <Card padded={false}>
-              {g.items.map((t, i) => <TransactionRow key={t.id} txn={t} meta="account" last={i === g.items.length - 1} />)}
+              {g.items.map((t, i) => <TransactionRow key={t.id} txn={t} meta="account" last={i === g.items.length - 1} onPress={setSelected} />)}
             </Card>
           </View>
         ))
@@ -72,6 +74,7 @@ export default function Transactions() {
 
       {groups.length > limit && <Button title="Show more" variant="secondary" onPress={() => setLimit((l) => l + 20)} />}
       <AddTransactionSheet visible={adding} onClose={() => setAdding(false)} />
+      <TransactionSheet txn={selected} onClose={() => setSelected(null)} />
     </Screen>
   );
 }

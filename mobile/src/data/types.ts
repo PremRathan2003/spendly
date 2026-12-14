@@ -9,6 +9,7 @@ export type Txn = {
   amount: number; // negative = expense, positive = income
   category: CategoryKey;
   accountId: string;
+  source?: "manual" | "bank";
 };
 
 export type Account = { id: string; name: string; type: string; balance: number; color: string; source?: "manual" | "bank" };

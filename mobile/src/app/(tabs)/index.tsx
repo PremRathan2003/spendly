@@ -6,6 +6,7 @@ import { Screen } from "@/components/layout/Screen";
 import { AddTransactionSheet } from "@/components/finance/AddTransactionSheet";
 import { Welcome } from "@/components/finance/Welcome";
 import { TransactionRow } from "@/components/finance/TransactionRow";
+import { TransactionSheet } from "@/components/finance/TransactionSheet";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -13,6 +14,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { radius, spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
+import type { Txn } from "@/data/types";
 import { useTheme } from "@/context/ThemeContext";
 import { useDisplayName } from "@/context/AuthContext";
 import { useBreakpoint } from "@/hooks/useBreakpoint";
@@ -30,6 +32,7 @@ export default function Home() {
   const { isDesktop } = useBreakpoint();
   const { transactions, accounts } = useData();
   const [adding, setAdding] = useState(false);
+  const [selected, setSelected] = useState<Txn | null>(null);
   const name = useDisplayName();
 
   const key = currentMonthKey();
@@ -75,7 +78,7 @@ export default function Home() {
             <AppText color="muted">No transactions yet. Tap "Add transaction" to record your first one.</AppText>
           </View>
         ) : (
-          recent.map((t, i) => <TransactionRow key={t.id} txn={t} last={i === recent.length - 1} />)
+          recent.map((t, i) => <TransactionRow key={t.id} txn={t} last={i === recent.length - 1} onPress={setSelected} />)
         )}
       </Card>
 
@@ -89,6 +92,7 @@ export default function Home() {
       )}
 
       <AddTransactionSheet visible={adding} onClose={() => setAdding(false)} />
+      <TransactionSheet txn={selected} onClose={() => setSelected(null)} />
     </Screen>
   );
 }

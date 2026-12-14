@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
@@ -14,7 +14,7 @@ type ApiBank = { id: string; provider_name: string; last_synced_at: string | nul
 
 const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color, source: a.source === "bank" ? "bank" : "manual" });
 const toBank = (b: ApiBank): Bank => ({ id: b.id, providerName: b.provider_name, lastSyncedAt: b.last_synced_at, accounts: b.accounts });
-const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id });
+const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id, source: t.source === "bank" ? "bank" : "manual" });
 const toBudget = (b: ApiBudget): Budget => ({ category: b.category, limit: b.monthly_limit });
 const byDateDesc = (a: Txn, b: Txn) => b.date.localeCompare(a.date);
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -32,7 +32,11 @@ type DataValue = {
   refresh: () => Promise<void>;
   addTransaction: (t: Omit<Txn, "id">) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
+  updateTransaction: (id: string, changes: { category?: CategoryKey; description?: string }) => Promise<void>;
   setBudget: (category: CategoryKey, limit: number) => Promise<void>;
+  deleteBudget: (category: CategoryKey) => Promise<void>;
+  exportData: () => Promise<unknown>;
+  deleteAllData: () => Promise<void>;
   startWithDemoData: () => Promise<void>;
   startFresh: () => Promise<void>;
   listBankProviders: () => Promise<BankProvider[]>;
@@ -56,6 +60,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const autoSynced = useRef<string | null>(null);
 
   const load = useCallback(async (mode: "initial" | "refresh") => {
     if (mode === "initial") setStatus("loading");
@@ -73,13 +78,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setBanks(k.map(toBank));
       setError(null);
       setStatus("ready");
+
+      // Once per login: if a bank hasn't synced for 6 hours, quietly fetch new transactions.
+      const stale = k.some((b) => !b.last_synced_at || Date.now() - new Date(b.last_synced_at).getTime() > 6 * 3600_000);
+      if (mode === "initial" && stale && autoSynced.current !== userId) {
+        autoSynced.current = userId ?? null;
+        api("/banks/sync", { method: "POST" })
+          .then(() => load("refresh"))
+          .catch(() => {});
+      }
     } catch (e) {
       setError(errorMessage(e));
       if (mode === "initial") setStatus("error");
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [userId]);
 
   // Load when someone logs in; clear everything when they log out or switch user.
   useEffect(() => {
@@ -125,6 +139,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (removed) setTransactions((prev) => [removed as Txn, ...prev].sort(byDateDesc));
       throw e;
     }
+  }, [load]);
+
+  const updateTransaction = useCallback(async (id: string, changes: { category?: CategoryKey; description?: string }) => {
+    let before: Txn | undefined;
+    setTransactions((prev) => prev.map((x) => {
+      if (x.id !== id) return x;
+      before = x;
+      return { ...x, ...changes };
+    }));
+    try {
+      await api(`/transactions/${id}`, { method: "PATCH", body: changes });
+    } catch (e) {
+      if (before) setTransactions((prev) => prev.map((x) => (x.id === id ? (before as Txn) : x)));
+      throw e;
+    }
+  }, []);
+
+  const deleteBudget = useCallback(async (category: CategoryKey) => {
+    await api(`/budgets/${category}`, { method: "DELETE" });
+    setBudgets((prev) => prev.filter((b) => b.category !== category));
+  }, []);
+
+  const exportData = useCallback(() => api<unknown>("/me/export"), []);
+
+  const deleteAllData = useCallback(async () => {
+    await api("/me/data", { method: "DELETE" });
+    await load("refresh");
   }, [load]);
 
   const setBudget = useCallback(async (category: CategoryKey, limit: number) => {
@@ -176,7 +217,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     <DataContext.Provider
       value={{
         transactions, accounts, budgets, banks, status, error, refreshing,
-        refresh, addTransaction, deleteTransaction, setBudget, startWithDemoData, startFresh,
+        refresh, addTransaction, deleteTransaction, updateTransaction, setBudget, deleteBudget,
+        exportData, deleteAllData, startWithDemoData, startFresh,
         listBankProviders, connectBank, syncBanks, disconnectBank,
       }}
     >

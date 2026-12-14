@@ -1,28 +1,60 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
-import { ChevronRight, Download, LogOut, Palette, Shield } from "lucide-react-native";
+import { Platform, Pressable, Share, View } from "react-native";
+import { Href, router } from "expo-router";
+import { ChevronRight, Download, Landmark, LogOut, Palette, Trash2 } from "lucide-react-native";
 import { Screen } from "@/components/layout/Screen";
 import { AppText } from "@/components/ui/AppText";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Notice } from "@/components/ui/Notice";
+import { Sheet } from "@/components/ui/Sheet";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { radius, spacing } from "@/constants/theme";
 import { useAuth, useDisplayName } from "@/context/AuthContext";
+import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
+import { errorMessage } from "@/lib/api";
+import { todayISO } from "@/lib/date";
 
 export default function More() {
   const { colors } = useTheme();
   const { user, signOut } = useAuth();
+  const { exportData, deleteAllData, banks } = useData();
   const name = useDisplayName();
-  const [signingOut, setSigningOut] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const doExport = async () => {
+    setBusy("export");
+    setNotice(null);
+    try {
+      const json = JSON.stringify(await exportData(), null, 2);
+      const filename = `spendly-export-${todayISO()}.json`;
+      if (Platform.OS === "web") {
+        const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      } else {
+        await Share.share({ title: filename, message: json });
+      }
+      setNotice({ tone: "success", text: "Your data was exported." });
+    } catch (e) {
+      setNotice({ tone: "danger", text: errorMessage(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const rows = [
     { Icon: Palette, label: "Appearance", right: <ThemeToggle /> },
-    { Icon: Shield, label: "Privacy & bank consent", onPress: () => {} },
-    { Icon: Download, label: "Export my data", onPress: () => {} },
-    {
-      Icon: LogOut, label: signingOut ? "Signing out…" : "Sign out", danger: true,
-      onPress: async () => { setSigningOut(true); await signOut(); },
-    },
+    { Icon: Landmark, label: "Bank connections", hint: banks.length ? `${banks.length} connected` : "None", onPress: () => router.push("/accounts" as Href) },
+    { Icon: Download, label: busy === "export" ? "Preparing export…" : "Export my data", hint: "JSON", onPress: doExport },
+    { Icon: Trash2, label: "Delete all my data", danger: true, onPress: () => setConfirmDelete(true) },
+    { Icon: LogOut, label: busy === "signout" ? "Signing out…" : "Sign out", onPress: async () => { setBusy("signout"); await signOut(); } },
   ];
 
   return (
@@ -37,11 +69,13 @@ export default function More() {
         </View>
       </Card>
 
+      {notice && <Notice tone={notice.tone} text={notice.text} />}
+
       <Card padded={false}>
-        {rows.map(({ Icon, label, right, danger, onPress }, i) => (
+        {rows.map(({ Icon, label, right, danger, onPress, hint }, i) => (
           <Pressable
             key={label}
-            disabled={!onPress}
+            disabled={!onPress || busy !== null}
             onPress={onPress}
             accessibilityRole={onPress ? "button" : undefined}
             style={({ pressed }) => ({
@@ -55,10 +89,41 @@ export default function More() {
           >
             <Icon size={20} color={danger ? colors.danger : colors.muted} />
             <AppText variant="subtitle" style={{ flex: 1, fontSize: 15 }} color={danger ? "danger" : "text"}>{label}</AppText>
-            {right ?? (!danger && <ChevronRight size={18} color={colors.muted} />)}
+            {hint ? <AppText variant="caption" color="muted">{hint}</AppText> : null}
+            {right ?? (!danger && label !== "Appearance" ? <ChevronRight size={18} color={colors.muted} /> : null)}
           </Pressable>
         ))}
       </Card>
+
+      <AppText variant="caption" color="muted" style={{ textAlign: "center" }}>
+        Spendly · Your data is stored in the EU (Ireland) · Bank access is read-only
+      </AppText>
+
+      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete all your data?">
+        <AppText color="muted" style={{ lineHeight: 22 }}>
+          This permanently deletes all your accounts, transactions and budgets, and disconnects every bank (withdrawing
+          Spendly's access at the bank). It can't be undone. Your login stays, so you can start again any time.
+        </AppText>
+        <Notice tone="danger" text="Tip: use “Export my data” first if you want a copy." />
+        <Button
+          title="Yes, delete everything" variant="danger" fullWidth loading={busy === "delete"}
+          icon={<Trash2 size={16} color="#FFFFFF" />}
+          onPress={async () => {
+            setBusy("delete");
+            try {
+              await deleteAllData();
+              setConfirmDelete(false);
+              setNotice({ tone: "success", text: "All your data was deleted." });
+            } catch (e) {
+              setNotice({ tone: "danger", text: errorMessage(e) });
+              setConfirmDelete(false);
+            } finally {
+              setBusy(null);
+            }
+          }}
+        />
+        <Button title="Cancel" variant="ghost" fullWidth onPress={() => setConfirmDelete(false)} />
+      </Sheet>
     </Screen>
   );
 }

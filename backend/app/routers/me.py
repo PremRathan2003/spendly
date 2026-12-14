@@ -3,12 +3,15 @@ import random
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..auth import CurrentUser, current_user
 from ..db import get_db
-from ..models import Account, Budget, Transaction
+from ..models import Account, BankConnection, Budget, Transaction
+from ..services import enablebanking as eb
+from ..services.crypto import decrypt
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -19,12 +22,42 @@ def me(user: CurrentUser = Depends(current_user)):
     return {"id": str(user.id), "email": user.email}
 
 
+@router.get("/export")
+def export_my_data(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """GDPR (right of access / portability): everything Spendly stores about you, as JSON. Bank secrets are excluded."""
+    accounts = db.scalars(select(Account).where(Account.user_id == user.id).order_by(Account.created_at)).all()
+    txns = db.scalars(select(Transaction).where(Transaction.user_id == user.id).order_by(Transaction.date.desc())).all()
+    budgets = db.scalars(select(Budget).where(Budget.user_id == user.id)).all()
+    banks = db.scalars(select(BankConnection).where(BankConnection.user_id == user.id)).all()
+    data = {
+        "exported_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "user": {"id": str(user.id), "email": user.email},
+        "accounts": [{"id": str(a.id), "name": a.name, "type": a.type, "source": a.source,
+                      "opening_balance": float(a.opening_balance), "created_at": a.created_at.isoformat()} for a in accounts],
+        "transactions": [{"id": str(t.id), "account_id": str(t.account_id), "date": t.date.isoformat(),
+                          "description": t.description, "amount": float(t.amount), "category": t.category,
+                          "source": t.source} for t in txns],
+        "budgets": [{"category": b.category, "monthly_limit": float(b.monthly_limit)} for b in budgets],
+        "bank_connections": [{"bank": c.provider_name, "connected_at": c.created_at.isoformat(),
+                              "access_valid_until": c.expires_at.isoformat(),
+                              "last_synced_at": c.last_synced_at.isoformat() if c.last_synced_at else None} for c in banks],
+    }
+    filename = f"spendly-export-{dt.date.today().isoformat()}.json"
+    return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
 @router.delete("/data", status_code=204)
 def delete_my_data(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
-    """GDPR: permanently delete all of this user's accounts, transactions and budgets."""
+    """GDPR (right to erasure): permanently delete all of this user's data, and withdraw any bank consents."""
+    for c in db.scalars(select(BankConnection).where(BankConnection.user_id == user.id)).all():
+        try:
+            eb.delete_session(decrypt(c.access_token_enc))
+        except Exception:
+            pass  # consent may already have expired; we still delete our copy
     db.execute(delete(Transaction).where(Transaction.user_id == user.id))
     db.execute(delete(Budget).where(Budget.user_id == user.id))
     db.execute(delete(Account).where(Account.user_id == user.id))
+    db.execute(delete(BankConnection).where(BankConnection.user_id == user.id))
     db.commit()
 
 
