@@ -1,0 +1,29 @@
+from collections.abc import Iterator
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from .config import settings
+from .models import Base
+
+engine = create_engine(settings.sqlalchemy_url, pool_pre_ping=True, pool_size=5, max_overflow=5)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def get_db() -> Iterator[Session]:
+    with SessionLocal() as db:
+        yield db
+
+
+def init_db() -> None:
+    """Create tables if they don't exist, and lock them down.
+
+    Supabase automatically exposes tables in the `public` schema through its own REST API,
+    which anyone with the publishable key can call. Turning on Row Level Security with no
+    policies blocks that route completely: only this backend (which connects as the database
+    owner) can read or write. The app always goes through our API.
+    """
+    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        for table in ("accounts", "transactions", "budgets"):
+            conn.execute(text(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY"))
