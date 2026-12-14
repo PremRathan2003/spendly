@@ -54,7 +54,8 @@ def list_transactions(
 
 @router.post("", response_model=TxnOut, status_code=201)
 def create_transaction(body: TxnIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
-    _own_account(db, user.id, body.account_id)
+    if _own_account(db, user.id, body.account_id).source == "bank":
+        raise HTTPException(400, "This account is synced from your bank. Add manual transactions to a manual account.")
     t = Transaction(user_id=user.id, **body.model_dump())
     db.add(t)
     db.commit()

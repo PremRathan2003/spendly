@@ -17,7 +17,9 @@ import { todayISO } from "@/lib/date";
 
 export function AddTransactionSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const { accounts, addTransaction } = useData();
+  const { accounts: allAccounts, addTransaction } = useData();
+  // Bank accounts are kept in sync with the bank itself, so manual entries go into manual accounts only.
+  const accounts = allAccounts.filter((a) => a.source !== "bank");
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -27,7 +29,7 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!accountId && accounts[0]) setAccountId(accounts[0].id);
+    if ((!accountId || !accounts.some((a) => a.id === accountId)) && accounts[0]) setAccountId(accounts[0].id);
   }, [accounts, accountId]);
 
   const value = parseFloat(amount.replace(",", "."));
@@ -96,11 +98,18 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
 
       <View style={{ gap: spacing.sm }}>
         <AppText variant="caption" color="muted">Account</AppText>
-        <View style={styles.wrap}>
-          {accounts.map((a) => (
-            <Chip key={a.id} label={a.name} selected={accountId === a.id} onPress={() => setAccountId(a.id)} />
-          ))}
-        </View>
+        {accounts.length === 0 ? (
+          <AppText variant="caption" color="muted">
+            You only have bank-synced accounts, which update from your bank automatically. Create a manual account
+            (e.g. Cash) on the Accounts screen to record transactions by hand.
+          </AppText>
+        ) : (
+          <View style={styles.wrap}>
+            {accounts.map((a) => (
+              <Chip key={a.id} label={a.name} selected={accountId === a.id} onPress={() => setAccountId(a.id)} />
+            ))}
+          </View>
+        )}
       </View>
 
       {error && <Notice tone="danger" text={error} />}
