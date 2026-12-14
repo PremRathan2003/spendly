@@ -13,6 +13,7 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { radius, spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useDisplayName } from "@/context/AuthContext";
 import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { currentMonthKey, monthLong } from "@/lib/date";
 import { formatEUR, formatSigned } from "@/lib/format";
@@ -28,6 +29,7 @@ export default function Home() {
   const { isDesktop } = useBreakpoint();
   const { transactions, accounts } = useData();
   const [adding, setAdding] = useState(false);
+  const name = useDisplayName();
 
   const key = currentMonthKey();
   const { income, expenses, net } = monthTotals(transactions, key);
@@ -41,7 +43,7 @@ export default function Home() {
   );
 
   return (
-    <Screen subtitle={greeting()} title="Prem"
+    <Screen subtitle={greeting()} title={name}
       right={isDesktop ? <View style={styles.actions}>{bankBtn}{addBtn}</View> : <ThemeToggle />}>
       <View style={styles.wrapRow}>
         <Card style={{ flexGrow: 2, flexShrink: 1, flexBasis: 280, minWidth: 0 }}>

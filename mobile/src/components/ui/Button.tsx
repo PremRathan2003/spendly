@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
@@ -11,10 +11,11 @@ type Props = {
   variant?: "primary" | "secondary" | "ghost" | "danger";
   icon?: React.ReactNode;
   disabled?: boolean;
+  loading?: boolean;
   fullWidth?: boolean;
 };
 
-export function Button({ title, onPress, variant = "primary", icon, disabled, fullWidth }: Props) {
+export function Button({ title, onPress, variant = "primary", icon, disabled, loading, fullWidth }: Props) {
   const { colors } = useTheme();
   const [hovered, setHovered] = useState(false);
 
@@ -35,7 +36,8 @@ export function Button({ title, onPress, variant = "primary", icon, disabled, fu
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
-      disabled={disabled}
+      disabled={disabled || loading}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       onPress={handlePress}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
@@ -47,7 +49,7 @@ export function Button({ title, onPress, variant = "primary", icon, disabled, fu
         fullWidth && { alignSelf: "stretch" },
       ]}
     >
-      {icon ? <View>{icon}</View> : null}
+      {loading ? <ActivityIndicator size="small" color={fg} /> : icon ? <View>{icon}</View> : null}
       <AppText variant="subtitle" style={{ color: fg, fontSize: 15 }}>
         {title}
       </AppText>

@@ -4,11 +4,11 @@ import { AppText } from "./AppText";
 import { fonts, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 
-type Props = TextInputProps & { label?: string; prefix?: string; icon?: React.ReactNode; large?: boolean };
+type Props = TextInputProps & { label?: string; prefix?: string; icon?: React.ReactNode; right?: React.ReactNode; large?: boolean };
 
 const webNoOutline = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as TextStyle;
 
-export function Input({ label, prefix, icon, large, style, onFocus, onBlur, ...rest }: Props) {
+export function Input({ label, prefix, icon, right, large, style, onFocus, onBlur, ...rest }: Props) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
 
@@ -39,6 +39,7 @@ export function Input({ label, prefix, icon, large, style, onFocus, onBlur, ...r
           ]}
           {...rest}
         />
+        {right}
       </View>
     </View>
   );

@@ -7,10 +7,13 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { NAV_ITEMS, isActive } from "@/constants/nav";
 import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
+import { useAuth, useDisplayName } from "@/context/AuthContext";
 
 export function Sidebar() {
   const { colors } = useTheme();
   const pathname = usePathname();
+  const { user } = useAuth();
+  const name = useDisplayName();
 
   return (
     <View style={[styles.sidebar, { backgroundColor: colors.surface, borderRightColor: colors.border }]}>
@@ -40,11 +43,11 @@ export function Sidebar() {
         </View>
         <View style={styles.footerRow}>
           <View style={[styles.avatar, { backgroundColor: colors.surfaceAlt }]}>
-            <AppText variant="subtitle">P</AppText>
+            <AppText variant="subtitle">{name.charAt(0).toUpperCase()}</AppText>
           </View>
           <View style={{ flex: 1 }}>
-            <AppText variant="subtitle" style={{ fontSize: 14 }}>Prem</AppText>
-            <AppText variant="caption" color="muted">Personal account</AppText>
+            <AppText variant="subtitle" style={{ fontSize: 14 }} numberOfLines={1}>{name}</AppText>
+            <AppText variant="caption" color="muted" numberOfLines={1}>{user?.email ?? "Personal account"}</AppText>
           </View>
         </View>
       </View>
