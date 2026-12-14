@@ -1,9 +1,10 @@
 import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "@/components/ui/AppText";
 import { spacing } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
+import { useData } from "@/context/DataContext";
 import { useBreakpoint } from "@/hooks/useBreakpoint";
 
 type Props = {
@@ -17,10 +18,14 @@ type Props = {
 export function Screen({ title, subtitle, right, children }: Props) {
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
+  const { refresh, refreshing } = useData();
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: spacing.xxl }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
+      >
         <View
           style={[
             styles.container,

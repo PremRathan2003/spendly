@@ -4,6 +4,7 @@ import { Href, router } from "expo-router";
 import { ArrowDownLeft, ArrowUpRight, Landmark, Plus } from "lucide-react-native";
 import { Screen } from "@/components/layout/Screen";
 import { AddTransactionSheet } from "@/components/finance/AddTransactionSheet";
+import { Welcome } from "@/components/finance/Welcome";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -36,6 +37,14 @@ export default function Home() {
   const balance = accounts.reduce((s, a) => s + a.balance, 0);
   const recent = transactions.slice(0, 6);
 
+  if (accounts.length === 0) {
+    return (
+      <Screen subtitle={greeting()} title={name}>
+        <Welcome />
+      </Screen>
+    );
+  }
+
   const addBtn = <Button title="Add transaction" onPress={() => setAdding(true)} icon={<Plus size={18} color={colors.onAccent} />} />;
   const bankBtn = (
     <Button title="Connect bank" variant="secondary" onPress={() => router.push("/accounts" as Href)}
@@ -61,7 +70,13 @@ export default function Home() {
         <View style={{ padding: spacing.lg, paddingBottom: spacing.sm }}>
           <SectionHeader title="Recent transactions" action="See all" onAction={() => router.push("/transactions" as Href)} />
         </View>
-        {recent.map((t, i) => <TransactionRow key={t.id} txn={t} last={i === recent.length - 1} />)}
+        {recent.length === 0 ? (
+          <View style={{ padding: spacing.lg, paddingTop: spacing.sm }}>
+            <AppText color="muted">No transactions yet. Tap "Add transaction" to record your first one.</AppText>
+          </View>
+        ) : (
+          recent.map((t, i) => <TransactionRow key={t.id} txn={t} last={i === recent.length - 1} />)
+        )}
       </Card>
 
       {!isDesktop && (

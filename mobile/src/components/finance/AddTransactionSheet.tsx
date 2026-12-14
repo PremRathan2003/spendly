@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
+import { Notice } from "@/components/ui/Notice";
+import { errorMessage } from "@/lib/api";
 import { Sheet } from "@/components/ui/Sheet";
 import { CATEGORIES, EXPENSE_CATEGORIES } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
@@ -21,6 +23,12 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<CategoryKey>("groceries");
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!accountId && accounts[0]) setAccountId(accounts[0].id);
+  }, [accounts, accountId]);
 
   const value = parseFloat(amount.replace(",", "."));
   const valid = !Number.isNaN(value) && value > 0 && description.trim().length > 0 && !!accountId;
@@ -31,20 +39,28 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
     setCategory(k === "expense" ? "groceries" : "income");
   };
 
-  const save = () => {
-    if (!valid) return;
-    addTransaction({
-      date: todayISO(),
-      description: description.trim(),
-      amount: kind === "expense" ? -value : value,
-      category,
-      accountId,
-    });
-    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setAmount("");
-    setDescription("");
-    switchKind("expense");
-    onClose();
+  const save = async () => {
+    if (!valid || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await addTransaction({
+        date: todayISO(),
+        description: description.trim(),
+        amount: kind === "expense" ? -value : value,
+        category,
+        accountId,
+      });
+      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setAmount("");
+      setDescription("");
+      switchKind("expense");
+      onClose();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -87,7 +103,8 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
         </View>
       </View>
 
-      <Button title={kind === "expense" ? "Save expense" : "Save income"} onPress={save} disabled={!valid} fullWidth />
+      {error && <Notice tone="danger" text={error} />}
+      <Button title={kind === "expense" ? "Save expense" : "Save income"} onPress={save} disabled={!valid} loading={saving} fullWidth />
     </Sheet>
   );
 }
