@@ -2,13 +2,28 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class BankConnection(Base):
+    """One login to one bank via TrueLayer. Tokens are stored encrypted."""
+    __tablename__ = "bank_connections"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    provider_id: Mapped[str] = mapped_column(String(80), default="")
+    provider_name: Mapped[str] = mapped_column(String(120), default="Bank")
+    access_token_enc: Mapped[str] = mapped_column(Text)
+    refresh_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    last_synced_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Account(Base):
@@ -22,6 +37,10 @@ class Account(Base):
     # balance = opening_balance + sum of this account's transactions
     opening_balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
     source: Mapped[str] = mapped_column(String(10), default="manual")  # manual | bank
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bank_connections.id", ondelete="CASCADE"), nullable=True
+    )
+    external_id: Mapped[str | None] = mapped_column(String(120), nullable=True)  # bank's account id
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

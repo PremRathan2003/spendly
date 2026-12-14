@@ -11,5 +11,6 @@ export type Txn = {
   accountId: string;
 };
 
-export type Account = { id: string; name: string; type: string; balance: number; color: string };
+export type Account = { id: string; name: string; type: string; balance: number; color: string; source?: "manual" | "bank" };
+export type Bank = { id: string; providerName: string; lastSyncedAt: string | null; accounts: number };
 export type Budget = { category: CategoryKey; limit: number };

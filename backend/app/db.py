@@ -25,5 +25,11 @@ def init_db() -> None:
     """
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
-        for table in ("accounts", "transactions", "budgets"):
+        # create_all() only creates missing tables; add columns introduced after the first run
+        conn.execute(text(
+            "ALTER TABLE public.accounts "
+            "ADD COLUMN IF NOT EXISTS connection_id uuid REFERENCES public.bank_connections(id) ON DELETE CASCADE, "
+            "ADD COLUMN IF NOT EXISTS external_id varchar(120)"
+        ))
+        for table in ("accounts", "transactions", "budgets", "bank_connections"):
             conn.execute(text(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY"))

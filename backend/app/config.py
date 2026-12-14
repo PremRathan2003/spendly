@@ -9,6 +9,18 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str | None = None
     cors_origins: str = "http://localhost:8081"
 
+    # Open Banking via Enable Banking. Leave empty and the /banks endpoints say "not configured".
+    enablebanking_app_id: str | None = None
+    enablebanking_key_path: str = ""  # path to the .pem private key downloaded when you registered the app
+    enablebanking_redirect_uri: str = "http://localhost:8000/banks/callback"
+    bank_country: str = "IE"
+    app_secret: str | None = None  # signs the short-lived "state" value in the bank login flow
+    token_key: str | None = None  # Fernet key that encrypts bank session ids in the database
+
+    @property
+    def banks_ready(self) -> bool:
+        return bool(self.enablebanking_app_id and self.enablebanking_key_path and self.app_secret and self.token_key)
+
     @property
     def sqlalchemy_url(self) -> str:
         """Supabase gives 'postgresql://...'; SQLAlchemy needs to know to use the psycopg 3 driver."""

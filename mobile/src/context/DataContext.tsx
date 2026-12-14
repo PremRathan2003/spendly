@@ -1,5 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import type { Account, Budget, CategoryKey, Txn } from "@/data/types";
+import { Platform } from "react-native";
+import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
+import type { Account, Bank, Budget, CategoryKey, Txn } from "@/data/types";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "./AuthContext";
 
@@ -7,8 +10,10 @@ import { useAuth } from "./AuthContext";
 type ApiAccount = { id: string; name: string; type: string; color: string; source: string; balance: number };
 type ApiTxn = { id: string; date: string; description: string; amount: number; category: CategoryKey; account_id: string; source: string };
 type ApiBudget = { category: CategoryKey; monthly_limit: number };
+type ApiBank = { id: string; provider_name: string; last_synced_at: string | null; accounts: number };
 
-const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color });
+const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color, source: a.source === "bank" ? "bank" : "manual" });
+const toBank = (b: ApiBank): Bank => ({ id: b.id, providerName: b.provider_name, lastSyncedAt: b.last_synced_at, accounts: b.accounts });
 const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id });
 const toBudget = (b: ApiBudget): Budget => ({ category: b.category, limit: b.monthly_limit });
 const byDateDesc = (a: Txn, b: Txn) => b.date.localeCompare(a.date);
@@ -20,6 +25,7 @@ type DataValue = {
   transactions: Txn[];
   accounts: Account[];
   budgets: Budget[];
+  banks: Bank[];
   status: Status;
   error: string | null;
   refreshing: boolean;
@@ -29,7 +35,13 @@ type DataValue = {
   setBudget: (category: CategoryKey, limit: number) => Promise<void>;
   startWithDemoData: () => Promise<void>;
   startFresh: () => Promise<void>;
+  listBankProviders: () => Promise<BankProvider[]>;
+  connectBank: (bank: string, country: string) => Promise<void>;
+  syncBanks: () => Promise<{ new_transactions: number; failed: string[] }>;
+  disconnectBank: (id: string) => Promise<void>;
 };
+
+export type BankProvider = { name: string; country: string; logo: string | null; beta: boolean };
 
 const DataContext = createContext<DataValue | null>(null);
 
@@ -40,6 +52,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Txn[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [banks, setBanks] = useState<Bank[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,14 +61,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (mode === "initial") setStatus("loading");
     else setRefreshing(true);
     try {
-      const [a, t, b] = await Promise.all([
+      const [a, t, b, k] = await Promise.all([
         api<ApiAccount[]>("/accounts"),
         api<ApiTxn[]>("/transactions?limit=500"),
         api<ApiBudget[]>("/budgets"),
+        api<ApiBank[]>("/banks"),
       ]);
       setAccounts(a.map(toAccount));
       setTransactions(t.map(toTxn));
       setBudgets(b.map(toBudget));
+      setBanks(k.map(toBank));
       setError(null);
       setStatus("ready");
     } catch (e) {
@@ -71,6 +86,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setTransactions([]);
     setAccounts([]);
     setBudgets([]);
+    setBanks([]);
     if (userId) load("initial");
   }, [userId, load]);
 
@@ -126,11 +142,42 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await load("refresh");
   }, [load]);
 
+  /**
+   * Opens the bank's own login page (via TrueLayer). Afterwards the backend sends the user back to
+   * the Accounts screen with ?bank=connected. On the web this leaves the page; on the phone it opens
+   * a secure in-app browser and comes back automatically.
+   */
+  const listBankProviders = useCallback(() => api<BankProvider[]>("/banks/providers"), []);
+
+  const connectBank = useCallback(async (bank: string, country: string) => {
+    const returnTo = Platform.OS === "web" ? `${window.location.origin}/accounts` : Linking.createURL("/accounts");
+    const qs = new URLSearchParams({ bank, country, return_to: returnTo }).toString();
+    const { auth_url } = await api<{ auth_url: string }>(`/banks/connect?${qs}`);
+    if (Platform.OS === "web") {
+      window.location.assign(auth_url);
+      return;
+    }
+    await WebBrowser.openAuthSessionAsync(auth_url, returnTo);
+    await load("refresh");
+  }, [load]);
+
+  const syncBanks = useCallback(async () => {
+    const res = await api<{ new_transactions: number; failed: string[] }>("/banks/sync", { method: "POST" });
+    await load("refresh");
+    return res;
+  }, [load]);
+
+  const disconnectBank = useCallback(async (id: string) => {
+    await api(`/banks/${id}`, { method: "DELETE" });
+    await load("refresh");
+  }, [load]);
+
   return (
     <DataContext.Provider
       value={{
-        transactions, accounts, budgets, status, error, refreshing,
+        transactions, accounts, budgets, banks, status, error, refreshing,
         refresh, addTransaction, deleteTransaction, setBudget, startWithDemoData, startFresh,
+        listBankProviders, connectBank, syncBanks, disconnectBank,
       }}
     >
       {children}
