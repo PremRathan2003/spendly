@@ -27,7 +27,15 @@ class Settings(BaseSettings):
     @property
     def sqlalchemy_url(self) -> str:
         """Supabase gives 'postgresql://...'; SQLAlchemy needs to know to use the psycopg 3 driver."""
-        url = self.database_url.strip()
+        url = self.database_url.strip().strip('"').strip("'")
+        if url.startswith("DATABASE_URL="):  # pasted the whole .env line by mistake
+            url = url[len("DATABASE_URL="):]
+        if not url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):
+            # never print the value itself: it contains the database password
+            raise RuntimeError(
+                f"DATABASE_URL doesn't look like a Postgres connection string "
+                f"(length {len(url)}, starts with {url[:11]!r}). Paste the Session pooler URI from Supabase → Connect."
+            )
         if url.startswith("postgres://"):
             url = "postgresql://" + url[len("postgres://"):]
         if url.startswith("postgresql://"):
