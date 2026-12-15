@@ -2,6 +2,7 @@ import datetime as dt
 import hashlib
 from decimal import Decimal
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -17,7 +18,10 @@ BALANCE_PREFERENCE = ["CLBD", "ITAV", "CLAV", "XPCD", "ITBD", "OPBD"]  # booked/
 def session_id(conn: BankConnection) -> str:
     if conn.expires_at <= dt.datetime.now(dt.timezone.utc):
         raise RuntimeError("Bank access expired. Please reconnect this bank.")
-    return decrypt(conn.access_token_enc)
+    try:
+        return decrypt(conn.access_token_enc)
+    except InvalidToken:  # encryption key was rotated since this bank was connected
+        raise RuntimeError("Please reconnect this bank.") from None
 
 
 def _pick_balance(items: list[dict]) -> Decimal | None:
