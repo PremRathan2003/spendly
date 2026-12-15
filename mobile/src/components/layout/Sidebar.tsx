@@ -3,19 +3,16 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Href, router, usePathname } from "expo-router";
 import { ChartColumn, Plus } from "lucide-react-native";
 import { AppText } from "@/components/ui/AppText";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { ProfileMenu } from "./ProfileMenu";
 import { NAV_ITEMS, isActive } from "@/constants/nav";
 import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
-import { useAuth, useDisplayName } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { formatEUR } from "@/lib/format";
 
 export function Sidebar() {
   const { colors } = useTheme();
   const pathname = usePathname();
-  const { user } = useAuth();
-  const name = useDisplayName();
 
   return (
     <View style={[styles.sidebar, { backgroundColor: colors.surface, borderRightColor: colors.border }]}>
@@ -39,22 +36,8 @@ export function Sidebar() {
 
       <View style={{ flex: 1 }} />
 
-      {/* Footer: theme + profile */}
-      <View style={[styles.footer, { borderTopColor: colors.border }]}>
-        <View style={styles.footerRow}>
-          <AppText variant="caption" color="muted">Theme</AppText>
-          <ThemeToggle />
-        </View>
-        <View style={styles.footerRow}>
-          <View style={[styles.avatar, { backgroundColor: colors.surfaceAlt }]}>
-            <AppText variant="subtitle">{name.charAt(0).toUpperCase()}</AppText>
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="subtitle" style={{ fontSize: 14 }} numberOfLines={1}>{name}</AppText>
-            <AppText variant="caption" color="muted" numberOfLines={1}>{user?.email ?? "Personal account"}</AppText>
-          </View>
-        </View>
-      </View>
+      {/* Footer: account menu */}
+      <ProfileMenu />
     </View>
   );
 }

@@ -17,7 +17,7 @@ import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Segmented } from "@/components/ui/Segmented";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { CATEGORIES, NOT_COUNTED } from "@/constants/categories";
 import { radius, spacing } from "@/constants/theme";
 import { useDisplayName } from "@/context/AuthContext";
@@ -83,7 +83,7 @@ export default function Home() {
 
   return (
     <Screen subtitle={greeting()} title={name}
-      right={isDesktop ? <View style={styles.row}>{BANKING_ENABLED && bankBtn}{addBtn}</View> : <ThemeToggle />}>
+      right={isDesktop ? <View style={styles.row}>{BANKING_ENABLED && bankBtn}{addBtn}</View> : <ProfileMenu compact />}>
       <View style={{ gap }}>
         {/* Period picker */}
         <Segmented options={PERIODS} value={periodKey} onChange={setPeriodKey} stretch={!isDesktop} />
