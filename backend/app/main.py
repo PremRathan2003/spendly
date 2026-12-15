@@ -19,8 +19,11 @@ app = FastAPI(title="Spendly API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
-    # also allow the Expo web dev server on your Wi-Fi address
-    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$",
+    # also allow: the Expo web dev server on your Wi-Fi address, and Vercel preview deploys of *your* project only
+    allow_origin_regex=(
+        r"^(http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?"
+        r"|https://spendly-mobile-[a-z0-9-]+-premrathan2003s-projects\.vercel\.app)$"
+    ),
     allow_methods=["*"],
     allow_headers=["*"],
 )
