@@ -29,7 +29,7 @@ export function LoadingScreen() {
         <View style={[styles.note, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
           <Coffee size={18} color={colors.accent} />
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="label">Waking up the server…</AppText>
+            <AppText variant="subtitle">Waking up the server…</AppText>
             <AppText variant="caption" color="muted">
               The first load after a quiet spell can take up to a minute. Hang tight.
             </AppText>

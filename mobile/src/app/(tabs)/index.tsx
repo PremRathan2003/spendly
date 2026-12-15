@@ -80,7 +80,7 @@ export default function Home() {
             <Sparkles size={18} color={colors.accent} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText variant="label">
+            <AppText variant="subtitle">
               {toReview} {toReview === 1 ? "transaction needs" : "transactions need"} a category
             </AppText>
             <AppText variant="caption" color="muted">Takes a minute. Spendly learns from each one.</AppText>
