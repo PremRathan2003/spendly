@@ -1,10 +1,10 @@
 import { View } from "react-native";
-import { CATEGORIES } from "@/constants/categories";
+import { useData } from "@/context/DataContext";
 import { radius } from "@/constants/theme";
 import type { CategoryKey } from "@/data/types";
 
 export function CategoryIcon({ category, size = 36 }: { category: CategoryKey; size?: number }) {
-  const { Icon, color } = CATEGORIES[category];
+  const { Icon, color } = useData().cat(category);
   return (
     <View
       style={{

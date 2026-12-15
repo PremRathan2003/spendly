@@ -9,7 +9,6 @@ import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { CATEGORIES } from "@/constants/categories";
 import { radius, spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -26,7 +25,7 @@ const perDayText = (amount: number, days: number) => `${formatEUR(amount)} a day
 
 export default function Budgets() {
   const { colors } = useTheme();
-  const { budgets, plans, transactions } = useData();
+  const { budgets, plans, transactions, cat } = useData();
   const { isDesktop } = useBreakpoint();
   const [budgetSheet, setBudgetSheet] = useState<{ open: boolean; editing: Budget | null }>({ open: false, editing: null });
   const [planSheet, setPlanSheet] = useState<{ open: boolean; editing: Plan | null }>({ open: false, editing: null });
@@ -76,7 +75,7 @@ export default function Budgets() {
                   <View style={styles.head}>
                     <CategoryIcon category={b.category} size={40} />
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <AppText variant="subtitle" style={{ fontSize: 15 }}>{CATEGORIES[b.category].label}</AppText>
+                      <AppText variant="subtitle" style={{ fontSize: 15 }}>{cat(b.category).label}</AppText>
                       <AppText variant="caption" color="muted" numeric>{formatEUR(spent)} of {formatEURWhole(b.limit)}</AppText>
                     </View>
                     <AppText variant="subtitle" numeric color={over ? "danger" : "text"}>{Math.round(pct * 100)}%</AppText>
@@ -113,7 +112,7 @@ export default function Budgets() {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <AppText variant="subtitle" style={{ fontSize: 15 }} numberOfLines={1}>{p.name}</AppText>
                       <AppText variant="caption" color="muted">
-                        {range(p)} · {p.categories.length ? p.categories.map((c) => CATEGORIES[c].label).join(", ") : "All spending"}
+                        {range(p)} · {p.categories.length ? p.categories.map((c) => cat(c).label).join(", ") : "All spending"}
                       </AppText>
                     </View>
                     <StatusTag status={s.status} />

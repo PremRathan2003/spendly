@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { CategoryIcon } from "./CategoryIcon";
-import { CATEGORIES } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -11,7 +10,8 @@ import { formatSigned } from "@/lib/format";
 
 export function TransactionRow({ txn, last, meta = "date", onPress }: { txn: Txn; last?: boolean; meta?: "date" | "account"; onPress?: (t: Txn) => void }) {
   const { colors } = useTheme();
-  const { accounts } = useData();
+  const { accounts, cat } = useData();
+  const tags = txn.labels?.length ? ` · ${txn.labels.map((l) => `#${l}`).join(" ")}` : "";
   const sub = meta === "account" ? accounts.find((a) => a.id === txn.accountId)?.name ?? "" : relativeDay(txn.date);
 
   return (
@@ -29,7 +29,7 @@ export function TransactionRow({ txn, last, meta = "date", onPress }: { txn: Txn
       <CategoryIcon category={txn.category} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText variant="subtitle" style={{ fontSize: 15 }} numberOfLines={1}>{txn.description}</AppText>
-        <AppText variant="caption" color="muted" numberOfLines={1}>{CATEGORIES[txn.category].label} · {sub}</AppText>
+        <AppText variant="caption" color="muted" numberOfLines={1}>{cat(txn.category).label} · {sub}{tags}</AppText>
       </View>
       <AppText variant="subtitle" numeric color={txn.amount < 0 ? "text" : "success"}>{formatSigned(txn.amount)}</AppText>
     </Pressable>

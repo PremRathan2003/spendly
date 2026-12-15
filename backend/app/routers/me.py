@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..auth import CurrentUser, current_user
 from ..config import settings
 from ..db import get_db
-from ..models import Account, BankConnection, Budget, MerchantRule, Plan, Transaction
+from ..models import Account, BankConnection, Budget, Category, MerchantRule, Plan, Transaction
 from ..services import enablebanking as eb
 from ..services.crypto import decrypt
 
@@ -32,6 +32,7 @@ def export_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
     txns = db.scalars(select(Transaction).where(Transaction.user_id == user.id).order_by(Transaction.date.desc())).all()
     budgets = db.scalars(select(Budget).where(Budget.user_id == user.id)).all()
     plans = db.scalars(select(Plan).where(Plan.user_id == user.id)).all()
+    cats = db.scalars(select(Category).where(Category.user_id == user.id)).all()
     banks = db.scalars(select(BankConnection).where(BankConnection.user_id == user.id)).all()
     data = {
         "exported_at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -40,7 +41,8 @@ def export_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
                       "opening_balance": float(a.opening_balance), "created_at": a.created_at.isoformat()} for a in accounts],
         "transactions": [{"id": str(t.id), "account_id": str(t.account_id), "date": t.date.isoformat(),
                           "description": t.description, "amount": float(t.amount), "category": t.category,
-                          "source": t.source} for t in txns],
+                          "source": t.source, "labels": [x for x in t.labels.split(",") if x]} for t in txns],
+        "categories": [{"key": c.key, "label": c.label, "icon": c.icon, "color": c.color, "kind": c.kind} for c in cats],
         "budgets": [{"category": b.category, "monthly_limit": float(b.monthly_limit)} for b in budgets],
         "plans": [{"name": p.name, "amount": float(p.amount), "start_date": p.start_date.isoformat(),
                    "end_date": p.end_date.isoformat(), "categories": [c for c in p.categories.split(",") if c]} for p in plans],
@@ -76,6 +78,7 @@ def delete_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
     db.execute(delete(Transaction).where(Transaction.user_id == user.id))
     db.execute(delete(Budget).where(Budget.user_id == user.id))
     db.execute(delete(Plan).where(Plan.user_id == user.id))
+    db.execute(delete(Category).where(Category.user_id == user.id))
     db.execute(delete(MerchantRule).where(MerchantRule.user_id == user.id))
     db.execute(delete(Account).where(Account.user_id == user.id))
     db.execute(delete(BankConnection).where(BankConnection.user_id == user.id))

@@ -31,5 +31,6 @@ def init_db() -> None:
             "ADD COLUMN IF NOT EXISTS connection_id uuid REFERENCES public.bank_connections(id) ON DELETE CASCADE, "
             "ADD COLUMN IF NOT EXISTS external_id varchar(120)"
         ))
-        for table in ("accounts", "transactions", "budgets", "bank_connections", "merchant_rules", "plans"):
+        conn.execute(text("ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS labels varchar(200) NOT NULL DEFAULT ''"))
+        for table in ("accounts", "transactions", "budgets", "bank_connections", "merchant_rules", "plans", "categories"):
             conn.execute(text(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY"))

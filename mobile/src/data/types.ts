@@ -1,6 +1,10 @@
-export type CategoryKey =
+export type BuiltinCategory =
   | "groceries" | "eatingOut" | "transport" | "rent" | "bills"
   | "subscriptions" | "shopping" | "income" | "transfers" | "other";
+/** A built-in category, or one of the user's own (keys like "c_1a2b3c4d"). */
+export type CategoryKey = string;
+
+export type CustomCategory = { key: string; label: string; icon: string; color: string; kind: "expense" | "income" };
 
 export type Txn = {
   id: string;
@@ -10,6 +14,7 @@ export type Txn = {
   category: CategoryKey;
   accountId: string;
   source?: "manual" | "bank";
+  labels?: string[];
 };
 
 export type Account = { id: string; name: string; type: string; balance: number; color: string; source?: "manual" | "bank" };

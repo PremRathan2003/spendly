@@ -7,7 +7,6 @@ import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
 import { Notice } from "@/components/ui/Notice";
 import { Sheet } from "@/components/ui/Sheet";
-import { CATEGORIES, EXPENSE_CATEGORIES } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -17,8 +16,8 @@ import { errorMessage } from "@/lib/api";
 // New budget (editing = null) or edit an existing one.
 export function BudgetSheet({ visible, editing, onClose }: { visible: boolean; editing: Budget | null; onClose: () => void }) {
   const { colors } = useTheme();
-  const { budgets, setBudget, deleteBudget } = useData();
-  const available = EXPENSE_CATEGORIES.filter((c) => c !== "rent" && c !== "other" && !budgets.some((b) => b.category === c));
+  const { budgets, setBudget, deleteBudget, cat, expenseKeys } = useData();
+  const available = expenseKeys.filter((c) => c !== "rent" && c !== "other" && !budgets.some((b) => b.category === c));
   const [category, setCategory] = useState<CategoryKey | null>(null);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState<"save" | "delete" | null>(null);
@@ -66,7 +65,7 @@ export function BudgetSheet({ visible, editing, onClose }: { visible: boolean; e
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={editing ? `${CATEGORIES[editing.category].label} budget` : "New budget"}>
+    <Sheet visible={visible} onClose={onClose} title={editing ? `${cat(editing.category).label} budget` : "New budget"}>
       {!editing && (
         <View style={{ gap: spacing.sm }}>
           <AppText variant="caption" color="muted">Category</AppText>
@@ -75,7 +74,7 @@ export function BudgetSheet({ visible, editing, onClose }: { visible: boolean; e
           ) : (
             <View style={styles.wrap}>
               {available.map((c) => {
-                const { label, Icon, color } = CATEGORIES[c];
+                const { label, Icon, color } = cat(c);
                 const sel = category === c;
                 return <Chip key={c} label={label} selected={sel} onPress={() => setCategory(c)}
                   icon={<Icon size={14} color={sel ? colors.onAccent : color} />} />;

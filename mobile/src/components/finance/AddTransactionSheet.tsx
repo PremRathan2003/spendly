@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/Input";
 import { Notice } from "@/components/ui/Notice";
 import { errorMessage } from "@/lib/api";
 import { Sheet } from "@/components/ui/Sheet";
-import { CATEGORIES, EXPENSE_CATEGORIES } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -17,7 +16,8 @@ import { todayISO } from "@/lib/date";
 
 export function AddTransactionSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const { accounts: allAccounts, addTransaction } = useData();
+  const { accounts: allAccounts, addTransaction, cat, expenseKeys, incomeKeys } = useData();
+  const [labels, setLabels] = useState("");
   // Bank accounts are kept in sync with the bank itself, so manual entries go into manual accounts only.
   const accounts = allAccounts.filter((a) => a.source !== "bank");
   const [kind, setKind] = useState<"expense" | "income">("expense");
@@ -34,7 +34,7 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
 
   const value = parseFloat(amount.replace(",", "."));
   const valid = !Number.isNaN(value) && value > 0 && description.trim().length > 0 && !!accountId;
-  const cats: CategoryKey[] = kind === "expense" ? EXPENSE_CATEGORIES : ["income", "transfers", "other"];
+  const cats: CategoryKey[] = kind === "expense" ? expenseKeys : [...incomeKeys, "transfers", "other"];
 
   const switchKind = (k: "expense" | "income") => {
     setKind(k);
@@ -52,7 +52,9 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
         amount: kind === "expense" ? -value : value,
         category,
         accountId,
+        labels: labels.split(",").map((l) => l.trim().replace(/^#/, "").toLowerCase()).filter(Boolean).slice(0, 5),
       });
+      setLabels("");
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setAmount("");
       setDescription("");
@@ -86,7 +88,7 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
         <AppText variant="caption" color="muted">Category</AppText>
         <View style={styles.wrap}>
           {cats.map((c) => {
-            const { label, Icon, color } = CATEGORIES[c];
+            const { label, Icon, color } = cat(c);
             const sel = category === c;
             return (
               <Chip key={c} label={label} selected={sel} onPress={() => setCategory(c)}
@@ -95,6 +97,9 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
           })}
         </View>
       </View>
+
+      <Input label="Labels (optional)" placeholder="e.g. work, spain trip" value={labels} onChangeText={setLabels}
+        autoCapitalize="none" autoCorrect={false} />
 
       <View style={{ gap: spacing.sm }}>
         <AppText variant="caption" color="muted">Account</AppText>

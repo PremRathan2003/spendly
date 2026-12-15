@@ -1,21 +1,22 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import type { Account, Bank, Budget, CategoryKey, Plan, Txn } from "@/data/types";
+import type { Account, Bank, Budget, CategoryKey, CustomCategory, Plan, Txn } from "@/data/types";
+import { EXPENSE_CATEGORIES, makeCategoryLookup, type CategoryInfo } from "@/constants/categories";
 import { api, errorMessage } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "./AuthContext";
 
 // Shapes returned by the FastAPI backend (snake_case)
 type ApiAccount = { id: string; name: string; type: string; color: string; source: string; balance: number };
-type ApiTxn = { id: string; date: string; description: string; amount: number; category: CategoryKey; account_id: string; source: string };
+type ApiTxn = { id: string; date: string; description: string; amount: number; category: CategoryKey; account_id: string; source: string; labels?: string[] };
 type ApiBudget = { category: CategoryKey; monthly_limit: number };
 type ApiBank = { id: string; provider_name: string; last_synced_at: string | null; accounts: number };
 
 const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color, source: a.source === "bank" ? "bank" : "manual" });
 const toBank = (b: ApiBank): Bank => ({ id: b.id, providerName: b.provider_name, lastSyncedAt: b.last_synced_at, accounts: b.accounts });
-const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id, source: t.source === "bank" ? "bank" : "manual" });
+const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id, source: t.source === "bank" ? "bank" : "manual", labels: t.labels ?? [] });
 const toBudget = (b: ApiBudget): Budget => ({ category: b.category, limit: b.monthly_limit });
 type ApiPlan = { id: string; name: string; amount: number; start_date: string; end_date: string; categories: CategoryKey[]; color: string };
 const toPlan = (p: ApiPlan): Plan => ({ id: p.id, name: p.name, amount: p.amount, start: p.start_date, end: p.end_date, categories: p.categories, color: p.color });
@@ -32,6 +33,14 @@ type DataValue = {
   accounts: Account[];
   budgets: Budget[];
   plans: Plan[];
+  categories: CustomCategory[];
+  /** Label, icon and colour for any category key (built-in or your own). */
+  cat: (key: CategoryKey) => CategoryInfo;
+  expenseKeys: CategoryKey[];
+  incomeKeys: CategoryKey[];
+  createCategory: (c: Omit<CustomCategory, "key">) => Promise<CustomCategory>;
+  updateCategory: (key: string, c: Partial<Omit<CustomCategory, "key" | "kind">>) => Promise<void>;
+  deleteCategory: (key: string) => Promise<void>;
   banks: Bank[];
   status: Status;
   error: string | null;
@@ -39,7 +48,7 @@ type DataValue = {
   refresh: () => Promise<void>;
   addTransaction: (t: Omit<Txn, "id">) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
-  updateTransaction: (id: string, changes: { category?: CategoryKey; description?: string }) => Promise<number>;
+  updateTransaction: (id: string, changes: { category?: CategoryKey; description?: string; labels?: string[] }) => Promise<number>;
   setBudget: (category: CategoryKey, limit: number) => Promise<void>;
   deleteBudget: (category: CategoryKey) => Promise<void>;
   savePlan: (plan: Omit<Plan, "id">, id?: string) => Promise<void>;
@@ -70,6 +79,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [categories, setCategories] = useState<CustomCategory[]>([]);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -80,13 +90,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (mode === "initial") setStatus("loading");
     else setRefreshing(true);
     try {
-      const [a, t, b, k, p] = await Promise.all([
+      const [a, t, b, k, p, c] = await Promise.all([
         api<ApiAccount[]>("/accounts"),
         api<ApiTxn[]>("/transactions?limit=500"),
         api<ApiBudget[]>("/budgets"),
         api<ApiBank[]>("/banks"),
         api<ApiPlan[]>("/plans").catch(() => [] as ApiPlan[]), // older backend: no plans yet
+        api<CustomCategory[]>("/categories").catch(() => [] as CustomCategory[]),
       ]);
+      setCategories(c);
       setPlans(p.map(toPlan));
       setAccounts(a.map(toAccount));
       setTransactions(t.map(toTxn));
@@ -117,6 +129,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setAccounts([]);
     setBudgets([]);
     setPlans([]);
+    setCategories([]);
     setBanks([]);
     if (userId) load("initial");
   }, [userId, load]);
@@ -133,7 +146,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     try {
       const saved = await api<ApiTxn>("/transactions", {
         method: "POST",
-        body: { date: t.date, description: t.description, amount: t.amount, category: t.category, account_id: t.accountId },
+        body: { date: t.date, description: t.description, amount: t.amount, category: t.category, account_id: t.accountId, labels: t.labels ?? [] },
       });
       setTransactions((prev) => prev.map((x) => (x.id === tempId ? toTxn(saved) : x)));
     } catch (e) {
@@ -158,7 +171,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   }, [load]);
 
-  const updateTransaction = useCallback(async (id: string, changes: { category?: CategoryKey; description?: string }) => {
+  const updateTransaction = useCallback(async (id: string, changes: { category?: CategoryKey; description?: string; labels?: string[] }) => {
     let before: Txn | undefined;
     setTransactions((prev) => prev.map((x) => {
       if (x.id !== id) return x;
@@ -180,6 +193,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await api(`/budgets/${category}`, { method: "DELETE" });
     setBudgets((prev) => prev.filter((b) => b.category !== category));
   }, []);
+
+  const cat = useMemo(() => makeCategoryLookup(categories), [categories]);
+  const expenseKeys = useMemo(() => [
+    ...EXPENSE_CATEGORIES.filter((k) => k !== "other"),
+    ...categories.filter((c) => c.kind === "expense").map((c) => c.key),
+    "other",
+  ], [categories]);
+  const incomeKeys = useMemo(() => ["income", ...categories.filter((c) => c.kind === "income").map((c) => c.key)], [categories]);
+
+  const createCategory = useCallback(async (c: Omit<CustomCategory, "key">) => {
+    const saved = await api<CustomCategory>("/categories", { method: "POST", body: c });
+    setCategories((prev) => [...prev, saved]);
+    return saved;
+  }, []);
+
+  const updateCategory = useCallback(async (key: string, c: Partial<Omit<CustomCategory, "key" | "kind">>) => {
+    const saved = await api<CustomCategory>(`/categories/${key}`, { method: "PATCH", body: c });
+    setCategories((prev) => prev.map((x) => (x.key === key ? saved : x)));
+  }, []);
+
+  const deleteCategory = useCallback(async (key: string) => {
+    await api(`/categories/${key}`, { method: "DELETE" });
+    setCategories((prev) => prev.filter((x) => x.key !== key));
+    await load("refresh"); // its transactions moved to Other; budgets/plans changed
+  }, [load]);
 
   const savePlan = useCallback(async (plan: Omit<Plan, "id">, id?: string) => {
     const saved = toPlan(await api<ApiPlan>(id ? `/plans/${id}` : "/plans", { method: id ? "PUT" : "POST", body: fromPlan(plan) }));
@@ -271,6 +309,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       value={{
         transactions, accounts, budgets, plans, banks, status, error, refreshing,
         savePlan, deletePlan, createAccount, updateAccount, removeAccount,
+        categories, cat, expenseKeys, incomeKeys, createCategory, updateCategory, deleteCategory,
         refresh, addTransaction, deleteTransaction, updateTransaction, setBudget, deleteBudget,
         exportData, deleteAllData, deleteAccount, startWithDemoData, startFresh,
         listBankProviders, connectBank, syncBanks, disconnectBank,

@@ -11,6 +11,7 @@ from ..models import Account, MerchantRule, Transaction
 from ..services.categorise import normalise
 from ..schemas import TxnIn, TxnOut, TxnUpdate
 from ..utils import month_range
+from .categories import ensure_category
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -57,7 +58,10 @@ def list_transactions(
 def create_transaction(body: TxnIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     if _own_account(db, user.id, body.account_id).source == "bank":
         raise HTTPException(400, "This account is synced from your bank. Add manual transactions to a manual account.")
-    t = Transaction(user_id=user.id, **body.model_dump())
+    ensure_category(db, user.id, body.category)
+    data = body.model_dump()
+    data["labels"] = ",".join(data.get("labels") or [])
+    t = Transaction(user_id=user.id, **data)
     db.add(t)
     db.commit()
     db.refresh(t)
@@ -73,6 +77,10 @@ def update_transaction(txn_id: uuid.UUID, body: TxnUpdate, user: CurrentUser = D
         _own_account(db, user.id, changes["account_id"])
     if changes.get("amount") == 0:
         raise HTTPException(422, "amount can't be 0")
+    if changes.get("category"):
+        ensure_category(db, user.id, changes["category"])
+    if "labels" in changes:
+        changes["labels"] = ",".join(changes["labels"] or [])
     for k, v in changes.items():
         setattr(t, k, v)
 

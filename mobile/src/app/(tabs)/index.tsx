@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Segmented } from "@/components/ui/Segmented";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
-import { CATEGORIES, NOT_COUNTED } from "@/constants/categories";
+import { NOT_COUNTED } from "@/constants/categories";
 import { radius, spacing } from "@/constants/theme";
 import { useDisplayName } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
@@ -44,7 +44,7 @@ function greeting() {
 export default function Home() {
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
-  const { transactions, accounts } = useData();
+  const { transactions, accounts, cat } = useData();
   const name = useDisplayName();
   const [periodKey, setPeriodKey] = useState<PeriodKey>("month");
   const [adding, setAdding] = useState(false);
@@ -60,13 +60,13 @@ export default function Home() {
       prev: totals(transactions, p.prevStart, p.prevEnd),
       series: balanceSeries(transactions, balance, p),
       flow: cashFlowBuckets(transactions, p),
-      cats: spendByCategoryIn(transactions, p.start, p.end),
+      cats: spendByCategoryIn(transactions, p.start, p.end).map((c) => ({ ...c, ...cat(c.category) })),
       merchants: topMerchants(transactions, p.start, p.end, 4),
       upcoming: upcomingPayments(transactions, 4),
       recent: transactions.filter((t) => !NOT_COUNTED.includes(t.category)).slice(0, 5),
       toReview: transactions.filter((t) => t.category === "other").length,
     };
-  }, [transactions, accounts, p]);
+  }, [transactions, accounts, p, cat]);
 
   if (accounts.length === 0) {
     return <Screen subtitle={greeting()} title={name}><Welcome /></Screen>;
@@ -165,7 +165,7 @@ export default function Home() {
               <View style={{ gap: spacing.lg }}>
                 {d.merchants.map((m) => (
                   <ListItem key={m.name} category={m.category} title={m.name}
-                    sub={`${CATEGORIES[m.category].label} · ${m.count} ${m.count === 1 ? "payment" : "payments"}`}
+                    sub={`${cat(m.category).label} · ${m.count} ${m.count === 1 ? "payment" : "payments"}`}
                     amount={formatEUR(m.amount)} />
                 ))}
               </View>

@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/Input";
 import { Notice } from "@/components/ui/Notice";
 import { Sheet } from "@/components/ui/Sheet";
 import { ACCOUNT_COLORS } from "@/constants/accountTypes";
-import { CATEGORIES, EXPENSE_CATEGORIES } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -35,7 +34,7 @@ function presets() {
 // New plan (editing = null) or edit one: name, amount, dates and (optionally) which categories count.
 export function PlanSheet({ visible, editing, onClose }: { visible: boolean; editing: Plan | null; onClose: () => void }) {
   const { colors } = useTheme();
-  const { savePlan, deletePlan } = useData();
+  const { savePlan, deletePlan, cat, expenseKeys } = useData();
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [start, setStart] = useState("");
@@ -115,8 +114,8 @@ export function PlanSheet({ visible, editing, onClose }: { visible: boolean; edi
       <View style={{ gap: spacing.sm }}>
         <AppText variant="caption" color="muted">Counts spending in {cats.length ? "these categories" : "all categories"}</AppText>
         <View style={styles.wrap}>
-          {EXPENSE_CATEGORIES.map((c) => {
-            const { label, Icon, color: cc } = CATEGORIES[c];
+          {expenseKeys.map((c) => {
+            const { label, Icon, color: cc } = cat(c);
             const sel = cats.includes(c);
             return <Chip key={c} label={label} selected={sel} onPress={() => toggleCat(c)}
               icon={<Icon size={14} color={sel ? colors.onAccent : cc} />} />;

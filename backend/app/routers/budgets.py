@@ -6,6 +6,7 @@ from ..auth import CurrentUser, current_user
 from ..db import get_db
 from ..models import Budget
 from ..schemas import BudgetIn, BudgetOut, CategoryKey
+from .categories import ensure_category
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
 
@@ -19,6 +20,7 @@ def list_budgets(user: CurrentUser = Depends(current_user), db: Session = Depend
 def set_budget(category: CategoryKey, body: BudgetIn, user: CurrentUser = Depends(current_user),
                db: Session = Depends(get_db)):
     """Create or update the monthly limit for one category."""
+    ensure_category(db, user.id, category)
     b = db.scalar(select(Budget).where(Budget.user_id == user.id, Budget.category == category))
     if b:
         b.monthly_limit = body.monthly_limit

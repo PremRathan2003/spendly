@@ -7,7 +7,6 @@ import { Chip } from "@/components/ui/Chip";
 import { Notice } from "@/components/ui/Notice";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Sheet } from "@/components/ui/Sheet";
-import { CATEGORIES, EXPENSE_CATEGORIES } from "@/constants/categories";
 import { radius, spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -22,7 +21,7 @@ const shortDate = new Intl.DateTimeFormat("en-IE", { weekday: "short", day: "num
 // Each choice is learned by the backend and applied to the same merchant.
 export function ReviewSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const { transactions, updateTransaction } = useData();
+  const { transactions, updateTransaction, cat, expenseKeys, incomeKeys } = useData();
   const [queue, setQueue] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [done, setDone] = useState(0);
@@ -72,7 +71,7 @@ export function ReviewSheet({ visible, onClose }: { visible: boolean; onClose: (
     setLearned(null);
   };
 
-  const cats: CategoryKey[] = !txn ? [] : txn.amount > 0 ? ["income", "transfers"] : [...EXPENSE_CATEGORIES.filter((c) => c !== "other"), "transfers"];
+  const cats: CategoryKey[] = !txn ? [] : txn.amount > 0 ? [...incomeKeys, "transfers"] : [...expenseKeys.filter((c) => c !== "other"), "transfers"];
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Review transactions">
@@ -94,7 +93,7 @@ export function ReviewSheet({ visible, onClose }: { visible: boolean; onClose: (
 
           <View style={styles.wrap}>
             {cats.map((c) => {
-              const { label, Icon, color } = CATEGORIES[c];
+              const { label, Icon, color } = cat(c);
               return <Chip key={c} label={label} onPress={() => pick(c)} icon={<Icon size={14} color={color} />} />;
             })}
           </View>

@@ -56,6 +56,7 @@ class Transaction(Base):
     category: Mapped[str] = mapped_column(String(20), default="other")
     source: Mapped[str] = mapped_column(String(10), default="manual")  # manual | bank
     external_id: Mapped[str | None] = mapped_column(String(120), nullable=True)  # bank's id, for de-duplication
+    labels: Mapped[str] = mapped_column(String(200), default="", server_default="")  # comma-separated tags
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
@@ -99,4 +100,18 @@ class Plan(Base):
     end_date: Mapped[dt.date] = mapped_column(Date)
     categories: Mapped[str] = mapped_column(String(300), default="")  # comma-separated; empty = all spending
     color: Mapped[str] = mapped_column(String(9), default="#22C55E")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Category(Base):
+    """A category the user made themselves (on top of the built-in ones)."""
+    __tablename__ = "categories"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    key: Mapped[str] = mapped_column(String(20), unique=True)  # c_xxxxxxxx, stored on transactions
+    label: Mapped[str] = mapped_column(String(30))
+    icon: Mapped[str] = mapped_column(String(20), default="tag")
+    color: Mapped[str] = mapped_column(String(9), default="#8B5CF6")
+    kind: Mapped[str] = mapped_column(String(10), default="expense")  # expense | income
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

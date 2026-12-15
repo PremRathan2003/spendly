@@ -8,6 +8,7 @@ from ..auth import CurrentUser, current_user
 from ..db import get_db
 from ..models import Plan
 from ..schemas import PlanIn, PlanOut
+from .categories import ensure_category
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
@@ -32,6 +33,8 @@ def list_plans(user: CurrentUser = Depends(current_user), db: Session = Depends(
 
 @router.post("", response_model=PlanOut, status_code=201)
 def create_plan(body: PlanIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    for c in body.categories:
+        ensure_category(db, user.id, c)
     data = body.model_dump()
     data["categories"] = ",".join(body.categories)
     p = Plan(user_id=user.id, **data)
@@ -44,6 +47,8 @@ def create_plan(body: PlanIn, user: CurrentUser = Depends(current_user), db: Ses
 @router.put("/{plan_id}", response_model=PlanOut)
 def update_plan(plan_id: uuid.UUID, body: PlanIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     p = _own(db, user, plan_id)
+    for c in body.categories:
+        ensure_category(db, user.id, c)
     for k, v in body.model_dump().items():
         setattr(p, k, ",".join(v) if k == "categories" else v)
     db.commit()

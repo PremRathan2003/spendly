@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
-import { CATEGORIES, NOT_COUNTED } from "@/constants/categories";
+import { NOT_COUNTED } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import type { Txn } from "@/data/types";
@@ -23,7 +23,13 @@ type Filter = "all" | "expense" | "income";
 
 export default function Transactions() {
   const { colors } = useTheme();
-  const { transactions } = useData();
+  const { transactions, cat } = useData();
+  const [label, setLabel] = useState<string | null>(null);
+  const allLabels = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const t of transactions) for (const l of t.labels ?? []) n.set(l, (n.get(l) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 12);
+  }, [transactions]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [showTransfers, setShowTransfers] = useState(false);
@@ -37,21 +43,23 @@ export default function Transactions() {
     let hidden = 0;
     for (const t of transactions) {
       // Transfers/top-ups are hidden unless toggled on (a search always finds them).
-      if (!showTransfers && !q && NOT_COUNTED.includes(t.category)) { hidden++; continue; }
+      if (!showTransfers && !q && !label && NOT_COUNTED.includes(t.category)) { hidden++; continue; }
       if (filter === "expense" && t.amount >= 0) continue;
       if (filter === "income" && t.amount < 0) continue;
-      if (q && !t.description.toLowerCase().includes(q) && !CATEGORIES[t.category].label.toLowerCase().includes(q)) continue;
+      if (label && !(t.labels ?? []).includes(label)) continue;
+      if (q && !t.description.toLowerCase().includes(q) && !cat(t.category).label.toLowerCase().includes(q)
+        && !(t.labels ?? []).some((l) => `#${l}`.includes(q))) continue;
       const last = out[out.length - 1];
       if (last && last.date === t.date) { last.items.push(t); last.total += t.amount; }
       else out.push({ date: t.date, items: [t], total: t.amount });
     }
     return { groups: out, hidden };
-  }, [transactions, query, filter, showTransfers]);
+  }, [transactions, query, filter, showTransfers, label, cat]);
 
   return (
     <Screen title="Transactions" subtitle="Everything in and out"
       right={<Button title="Add" onPress={() => setAdding(true)} icon={<Plus size={18} color={colors.onAccent} />} />}>
-      <Input icon={<Search size={18} color={colors.muted} />} placeholder="Search by name or category"
+      <Input icon={<Search size={18} color={colors.muted} />} placeholder="Search by name, category or #label"
         value={query} onChangeText={setQuery} autoCorrect={false} />
       <View style={styles.chips}>
         <Chip label="All" selected={filter === "all"} onPress={() => setFilter("all")} />
@@ -60,6 +68,13 @@ export default function Transactions() {
         <Chip label="Transfers" selected={showTransfers} onPress={() => setShowTransfers((v) => !v)}
           icon={<ArrowLeftRight size={14} color={showTransfers ? colors.onAccent : colors.muted} />} />
       </View>
+      {allLabels.length > 0 && (
+        <View style={styles.chips}>
+          {allLabels.map((l) => (
+            <Chip key={l} label={`#${l}`} selected={label === l} onPress={() => setLabel(label === l ? null : l)} />
+          ))}
+        </View>
+      )}
       {hidden > 0 && (
         <AppText variant="caption" color="muted">
           {hidden} transfers and top-ups hidden · they don't count as spending.{" "}

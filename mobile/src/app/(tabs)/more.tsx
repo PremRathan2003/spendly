@@ -14,6 +14,7 @@ import { useAuth, useDisplayName } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
 import { errorMessage } from "@/lib/api";
+import { CategoriesManager } from "@/components/finance/CategoriesManager";
 import { todayISO } from "@/lib/date";
 import { BANKING_ENABLED } from "@/lib/features";
 
@@ -62,7 +63,7 @@ export default function More() {
   ];
 
   return (
-    <Screen title="More" subtitle="Settings and account">
+    <Screen title="Settings" subtitle="Your account, categories and data">
       <Card style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
         <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
           <AppText variant="title" style={{ color: colors.onAccent }}>{name.charAt(0).toUpperCase()}</AppText>
@@ -98,6 +99,8 @@ export default function More() {
           </Pressable>
         ))}
       </Card>
+
+      <CategoriesManager />
 
       <AppText variant="caption" color="muted" style={{ textAlign: "center" }}>
         {BANKING_ENABLED ? "Spendly · Your data is stored in the EU · Bank access is read-only" : "Spendly · Your data is stored in the EU"}

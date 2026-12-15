@@ -1,5 +1,5 @@
 // Numbers behind the Home dashboard cards.
-import { CATEGORIES, NOT_COUNTED } from "@/constants/categories";
+import { NOT_COUNTED } from "@/constants/categories";
 import type { CategoryKey, Txn } from "@/data/types";
 import { fromISO, monthKey, monthShort, todayISO } from "./date";
 import { addDays, eachDay, type Period } from "./period";
@@ -81,7 +81,7 @@ export function spendByCategoryIn(txns: Txn[], start: string, end: string) {
     if (t.amount >= 0 || !counted(t) || !inRange(t, start, end)) continue;
     map.set(t.category, (map.get(t.category) ?? 0) - t.amount);
   }
-  return [...map.entries()].map(([category, amount]) => ({ category, amount, ...CATEGORIES[category] })).sort((a, b) => b.amount - a.amount);
+  return [...map.entries()].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
 }
 
 const merchantKey = (s: string) => s.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();

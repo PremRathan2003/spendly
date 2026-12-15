@@ -5,7 +5,6 @@ import { BarChart } from "@/components/charts/BarChart";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
-import { CATEGORIES } from "@/constants/categories";
 import { radius, spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -15,7 +14,7 @@ import { lastMonths, monthTotals, spendByCategory } from "@/lib/stats";
 
 export default function Overview() {
   const { colors } = useTheme();
-  const { transactions } = useData();
+  const { transactions, cat } = useData();
 
   const key = currentMonthKey();
   const today = new Date().getDate();
@@ -47,14 +46,14 @@ export default function Overview() {
           <AppText variant="subtitle">By category</AppText>
           <View style={{ alignItems: "center" }}>
             <DonutChart
-              data={byCat.map((c) => ({ value: c.amount, color: CATEGORIES[c.category].color }))}
+              data={byCat.map((c) => ({ value: c.amount, color: cat(c.category).color }))}
               label="Total" value={formatEURWhole(spent)} />
           </View>
           <View style={{ gap: spacing.md }}>
             {byCat.map((c) => (
               <View key={c.category} style={styles.legendRow}>
-                <View style={[styles.dot, { backgroundColor: CATEGORIES[c.category].color }]} />
-                <AppText style={{ flex: 1 }}>{CATEGORIES[c.category].label}</AppText>
+                <View style={[styles.dot, { backgroundColor: cat(c.category).color }]} />
+                <AppText style={{ flex: 1 }}>{cat(c.category).label}</AppText>
                 <AppText variant="caption" color="muted" numeric>{formatPct(spent ? c.amount / spent : 0)}</AppText>
                 <AppText variant="subtitle" numeric style={{ fontSize: 15, minWidth: 84, textAlign: "right" }}>{formatEUR(c.amount)}</AppText>
               </View>
