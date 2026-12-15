@@ -1,5 +1,6 @@
 import React from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Href, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChartColumn, CircleCheck } from "lucide-react-native";
 import { AppText } from "@/components/ui/AppText";
@@ -31,6 +32,9 @@ export function AuthShell({ title, subtitle, children, footer }: {
               </View>
               {children}
               {footer}
+              <Pressable accessibilityRole="link" onPress={() => router.push("/privacy" as Href)} style={{ alignSelf: "center" }}>
+                <AppText variant="caption" color="muted" style={{ textDecorationLine: "underline" }}>Privacy policy</AppText>
+              </Pressable>
             </View>
           </ScrollView>
         </View>

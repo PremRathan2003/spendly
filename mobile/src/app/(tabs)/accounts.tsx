@@ -13,6 +13,7 @@ import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
 import { errorMessage } from "@/lib/api";
 import { formatEUR } from "@/lib/format";
+import { BANKING_ENABLED } from "@/lib/features";
 
 function ago(iso: string | null) {
   if (!iso) return "never";
@@ -66,7 +67,7 @@ export default function Accounts() {
         <AppText variant="label" color="muted">Across all accounts</AppText>
         <AppText variant="display" numeric style={{ marginTop: spacing.xs }}>{formatEUR(total)}</AppText>
         <AppText variant="caption" color="muted">
-          {accounts.length} accounts · {banks.length} {banks.length === 1 ? "bank" : "banks"} connected
+          {accounts.length} {accounts.length === 1 ? "account" : "accounts"}{BANKING_ENABLED ? ` · ${banks.length} ${banks.length === 1 ? "bank" : "banks"} connected` : ""}
         </AppText>
       </Card>
 
@@ -85,7 +86,7 @@ export default function Accounts() {
         ))}
       </Card>
 
-      {banks.length > 0 && (
+      {BANKING_ENABLED && banks.length > 0 && (
         <View style={{ gap: spacing.sm }}>
           <View style={styles.headerRow}>
             <AppText variant="subtitle">Connected banks</AppText>
@@ -124,6 +125,7 @@ export default function Accounts() {
         </View>
       )}
 
+      {BANKING_ENABLED && (
       <Card style={styles.connect}>
         <View style={[styles.bank, { backgroundColor: colors.surfaceAlt }]}>
           <ShieldCheck size={20} color={colors.accent} />
@@ -137,6 +139,7 @@ export default function Accounts() {
         </View>
         <Button title="Connect bank" icon={<Landmark size={16} color={colors.onAccent} />} onPress={() => setPicking(true)} />
       </Card>
+      )}
 
       <BankPickerSheet visible={picking} onClose={() => setPicking(false)} />
     </Screen>

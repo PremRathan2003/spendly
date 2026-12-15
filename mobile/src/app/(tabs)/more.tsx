@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Platform, Pressable, Share, View } from "react-native";
 import { Href, router } from "expo-router";
-import { ChevronRight, Download, Landmark, LogOut, Palette, Trash2 } from "lucide-react-native";
+import { ChevronRight, Download, Landmark, LogOut, Palette, ShieldCheck, Trash2 } from "lucide-react-native";
 import { Screen } from "@/components/layout/Screen";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -15,11 +15,12 @@ import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
 import { errorMessage } from "@/lib/api";
 import { todayISO } from "@/lib/date";
+import { BANKING_ENABLED } from "@/lib/features";
 
 export default function More() {
   const { colors } = useTheme();
   const { user, signOut } = useAuth();
-  const { exportData, deleteAllData, banks } = useData();
+  const { exportData, deleteAllData, deleteAccount, banks } = useData();
   const name = useDisplayName();
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
@@ -51,9 +52,12 @@ export default function More() {
 
   const rows = [
     { Icon: Palette, label: "Appearance", right: <ThemeToggle /> },
-    { Icon: Landmark, label: "Bank connections", hint: banks.length ? `${banks.length} connected` : "None", onPress: () => router.push("/accounts" as Href) },
+    ...(BANKING_ENABLED
+      ? [{ Icon: Landmark, label: "Bank connections", hint: banks.length ? `${banks.length} connected` : "None", onPress: () => router.push("/accounts" as Href) }]
+      : []),
+    { Icon: ShieldCheck, label: "Privacy policy", onPress: () => router.push("/privacy" as Href) },
     { Icon: Download, label: busy === "export" ? "Preparing export…" : "Export my data", hint: "JSON", onPress: doExport },
-    { Icon: Trash2, label: "Delete all my data", danger: true, onPress: () => setConfirmDelete(true) },
+    { Icon: Trash2, label: "Delete data or account", danger: true, onPress: () => setConfirmDelete(true) },
     { Icon: LogOut, label: busy === "signout" ? "Signing out…" : "Sign out", onPress: async () => { setBusy("signout"); await signOut(); } },
   ];
 
@@ -96,18 +100,19 @@ export default function More() {
       </Card>
 
       <AppText variant="caption" color="muted" style={{ textAlign: "center" }}>
-        Spendly · Your data is stored in the EU (Ireland) · Bank access is read-only
+        {BANKING_ENABLED ? "Spendly · Your data is stored in the EU · Bank access is read-only" : "Spendly · Your data is stored in the EU"}
       </AppText>
 
-      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete all your data?">
+      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete your data?">
         <AppText color="muted" style={{ lineHeight: 22 }}>
           This permanently deletes all your accounts, transactions and budgets, and disconnects every bank (withdrawing
-          Spendly's access at the bank). It can't be undone. Your login stays, so you can start again any time.
+          Spendly's access at the bank). It can't be undone. Choose whether to keep your login so you can start again, or
+          delete your account completely.
         </AppText>
         <Notice tone="danger" text="Tip: use “Export my data” first if you want a copy." />
         <Button
-          title="Yes, delete everything" variant="danger" fullWidth loading={busy === "delete"}
-          icon={<Trash2 size={16} color="#FFFFFF" />}
+          title="Delete my data, keep my login" variant="secondary" fullWidth loading={busy === "delete"}
+          icon={<Trash2 size={16} color={colors.danger} />}
           onPress={async () => {
             setBusy("delete");
             try {
@@ -118,6 +123,20 @@ export default function More() {
               setNotice({ tone: "danger", text: errorMessage(e) });
               setConfirmDelete(false);
             } finally {
+              setBusy(null);
+            }
+          }}
+        />
+        <Button
+          title="Delete my account permanently" variant="danger" fullWidth loading={busy === "account"}
+          icon={<Trash2 size={16} color="#FFFFFF" />}
+          onPress={async () => {
+            setBusy("account");
+            try {
+              await deleteAccount(); // signs out → login screen
+            } catch (e) {
+              setNotice({ tone: "danger", text: errorMessage(e) });
+              setConfirmDelete(false);
               setBusy(null);
             }
           }}

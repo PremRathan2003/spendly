@@ -1,5 +1,7 @@
 import datetime as dt
 import random
+
+import httpx
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..auth import CurrentUser, current_user
+from ..config import settings
 from ..db import get_db
 from ..models import Account, BankConnection, Budget, Transaction
 from ..services import enablebanking as eb
@@ -44,6 +47,19 @@ def export_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
     }
     filename = f"spendly-export-{dt.date.today().isoformat()}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@router.delete("", status_code=204)
+def delete_my_account(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Delete everything AND the login itself (required by the App Store for apps with sign-up)."""
+    if not settings.supabase_secret_key:
+        raise HTTPException(503, "Account deletion isn't set up on the server yet. Please email us and we'll delete it.")
+    delete_my_data(user, db)
+    key = settings.supabase_secret_key
+    r = httpx.delete(f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user.id}",
+                     headers={"apikey": key, "Authorization": f"Bearer {key}"}, timeout=20)
+    if r.status_code not in (200, 204, 404):
+        raise HTTPException(502, "Your data was deleted, but we couldn't remove your login. Please email us.")
 
 
 @router.delete("/data", status_code=204)

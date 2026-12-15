@@ -21,6 +21,7 @@ import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { currentMonthKey, monthLong } from "@/lib/date";
 import { formatEUR, formatSigned } from "@/lib/format";
 import { monthTotals } from "@/lib/stats";
+import { BANKING_ENABLED } from "@/lib/features";
 
 function greeting() {
   const h = new Date().getHours();
@@ -56,7 +57,7 @@ export default function Home() {
 
   return (
     <Screen subtitle={greeting()} title={name}
-      right={isDesktop ? <View style={styles.actions}>{bankBtn}{addBtn}</View> : <ThemeToggle />}>
+      right={isDesktop ? <View style={styles.actions}>{BANKING_ENABLED && bankBtn}{addBtn}</View> : <ThemeToggle />}>
       <View style={styles.wrapRow}>
         <Card style={{ flexGrow: 2, flexShrink: 1, flexBasis: 280, minWidth: 0 }}>
           <AppText variant="label" color="muted">Total balance</AppText>
@@ -87,7 +88,7 @@ export default function Home() {
           <View style={{ flexGrow: 1 }}>
             <Button title="Add transaction" fullWidth onPress={() => setAdding(true)} icon={<Plus size={18} color={colors.onAccent} />} />
           </View>
-          <View style={{ flexGrow: 1 }}>{bankBtn}</View>
+          {BANKING_ENABLED && <View style={{ flexGrow: 1 }}>{bankBtn}</View>}
         </View>
       )}
 

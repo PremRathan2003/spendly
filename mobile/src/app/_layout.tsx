@@ -51,6 +51,8 @@ function RootNavigator() {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
+        {/* public for everyone, logged in or not (the stores link here) */}
+        <Stack.Screen name="privacy" />
       </Stack>
     </>
   );

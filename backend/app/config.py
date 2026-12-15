@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     database_url: str
     supabase_url: str
     supabase_jwt_secret: str | None = None
+    supabase_secret_key: str | None = None  # sb_secret_… : only used to delete a user's login when they delete their account
     cors_origins: str = "http://localhost:8081"
 
     # Open Banking via Enable Banking. Leave empty and the /banks endpoints say "not configured".

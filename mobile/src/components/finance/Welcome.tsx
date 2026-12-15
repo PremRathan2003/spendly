@@ -9,6 +9,7 @@ import { radius, spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
 import { errorMessage } from "@/lib/api";
+import { BANKING_ENABLED } from "@/lib/features";
 
 // First-time screen for a brand-new account with no data yet.
 export function Welcome() {
@@ -38,7 +39,7 @@ export function Welcome() {
     <View style={{ gap: spacing.lg }}>
       <View style={{ gap: spacing.xs }}>
         <AppText variant="title">Let's get you set up 👋</AppText>
-        <AppText color="muted">How would you like to start? You'll be able to connect your bank later.</AppText>
+        <AppText color="muted">How would you like to start?{BANKING_ENABLED ? " You'll be able to connect your bank later." : ""}</AppText>
       </View>
       <View style={styles.row}>
         {options.map(({ key, Icon, title, text }) => (

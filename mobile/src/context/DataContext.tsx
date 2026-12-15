@@ -4,6 +4,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import type { Account, Bank, Budget, CategoryKey, Txn } from "@/data/types";
 import { api, errorMessage } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "./AuthContext";
 
 // Shapes returned by the FastAPI backend (snake_case)
@@ -37,6 +38,7 @@ type DataValue = {
   deleteBudget: (category: CategoryKey) => Promise<void>;
   exportData: () => Promise<unknown>;
   deleteAllData: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   startWithDemoData: () => Promise<void>;
   startFresh: () => Promise<void>;
   listBankProviders: () => Promise<BankProvider[]>;
@@ -163,6 +165,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const exportData = useCallback(() => api<unknown>("/me/export"), []);
 
+  const deleteAccount = useCallback(async () => {
+    await api("/me", { method: "DELETE" });
+    await supabase.auth.signOut(); // the login no longer exists; go back to the sign-in screen
+  }, []);
+
   const deleteAllData = useCallback(async () => {
     await api("/me/data", { method: "DELETE" });
     await load("refresh");
@@ -218,7 +225,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       value={{
         transactions, accounts, budgets, banks, status, error, refreshing,
         refresh, addTransaction, deleteTransaction, updateTransaction, setBudget, deleteBudget,
-        exportData, deleteAllData, startWithDemoData, startFresh,
+        exportData, deleteAllData, deleteAccount, startWithDemoData, startFresh,
         listBankProviders, connectBank, syncBanks, disconnectBank,
       }}
     >
