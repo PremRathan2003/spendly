@@ -1,8 +1,9 @@
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { Slot } from "expo-router";
 import { CloudOff, RefreshCw } from "lucide-react-native";
 import { BottomTabBar } from "@/components/layout/BottomTabBar";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { LoadingScreen } from "@/components/layout/LoadingScreen";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -19,12 +20,7 @@ export default function TabsLayout() {
 
   let content = <Slot />;
   if (status === "loading") {
-    content = (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md }}>
-        <ActivityIndicator color={colors.accent} />
-        <AppText color="muted">Loading your money…</AppText>
-      </View>
-    );
+    content = <LoadingScreen />;
   } else if (status === "error") {
     content = (
       <View style={{ flex: 1, justifyContent: "center", padding: spacing.lg, width: "100%", maxWidth: 520, alignSelf: "center" }}>

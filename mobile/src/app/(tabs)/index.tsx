@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Href, router } from "expo-router";
-import { ArrowDownLeft, ArrowUpRight, Landmark, Plus } from "lucide-react-native";
+import { ArrowDownLeft, ArrowUpRight, Landmark, Plus, Sparkles } from "lucide-react-native";
 import { Screen } from "@/components/layout/Screen";
 import { AddTransactionSheet } from "@/components/finance/AddTransactionSheet";
 import { Welcome } from "@/components/finance/Welcome";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { TransactionSheet } from "@/components/finance/TransactionSheet";
+import { ReviewSheet } from "@/components/finance/ReviewSheet";
+import { NOT_COUNTED } from "@/constants/categories";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -34,12 +36,14 @@ export default function Home() {
   const { transactions, accounts } = useData();
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Txn | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const name = useDisplayName();
 
   const key = currentMonthKey();
   const { income, expenses, net } = monthTotals(transactions, key);
   const balance = accounts.reduce((s, a) => s + a.balance, 0);
-  const recent = transactions.slice(0, 6);
+  const recent = transactions.filter((t) => !NOT_COUNTED.includes(t.category)).slice(0, 6);
+  const toReview = transactions.filter((t) => t.category === "other").length;
 
   if (accounts.length === 0) {
     return (
@@ -70,6 +74,21 @@ export default function Home() {
         <StatCard label="Spent" value={-expenses} tone="danger" />
       </View>
 
+      {toReview > 0 && (
+        <Card style={styles.review}>
+          <View style={[styles.iconBubble, { backgroundColor: colors.surfaceAlt }]}>
+            <Sparkles size={18} color={colors.accent} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AppText variant="label">
+              {toReview} {toReview === 1 ? "transaction needs" : "transactions need"} a category
+            </AppText>
+            <AppText variant="caption" color="muted">Takes a minute. Spendly learns from each one.</AppText>
+          </View>
+          <Button title="Review" onPress={() => setReviewing(true)} />
+        </Card>
+      )}
+
       <Card padded={false}>
         <View style={{ padding: spacing.lg, paddingBottom: spacing.sm }}>
           <SectionHeader title="Recent transactions" action="See all" onAction={() => router.push("/transactions" as Href)} />
@@ -94,6 +113,7 @@ export default function Home() {
 
       <AddTransactionSheet visible={adding} onClose={() => setAdding(false)} />
       <TransactionSheet txn={selected} onClose={() => setSelected(null)} />
+      <ReviewSheet visible={reviewing} onClose={() => setReviewing(false)} />
     </Screen>
   );
 }
@@ -117,5 +137,6 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone: 
 const styles = StyleSheet.create({
   wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   actions: { flexDirection: "row", gap: spacing.sm },
+  review: { flexDirection: "row", alignItems: "center", gap: spacing.md, flexWrap: "wrap" },
   iconBubble: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
 });

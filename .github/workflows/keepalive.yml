@@ -1,0 +1,16 @@
+# Pings the Render backend so the free instance doesn't fall asleep
+# (it sleeps after 15 min idle, making the next load take ~50s).
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: "*/10 6-23 * * *"   # every 10 min, 06:00–23:59 UTC
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health
+        run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 https://spendly-api-gsoj.onrender.com/health

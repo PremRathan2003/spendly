@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Plus, Search, SearchX } from "lucide-react-native";
+import { ArrowLeftRight, Plus, Search, SearchX } from "lucide-react-native";
 import { Screen } from "@/components/layout/Screen";
 import { AddTransactionSheet } from "@/components/finance/AddTransactionSheet";
 import { TransactionRow } from "@/components/finance/TransactionRow";
@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
-import { CATEGORIES } from "@/constants/categories";
+import { CATEGORIES, NOT_COUNTED } from "@/constants/categories";
 import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import type { Txn } from "@/data/types";
@@ -26,14 +26,18 @@ export default function Transactions() {
   const { transactions } = useData();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [showTransfers, setShowTransfers] = useState(false);
   const [limit, setLimit] = useState(20); // number of days shown
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Txn | null>(null);
 
-  const groups = useMemo(() => {
+  const { groups, hidden } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out: { date: string; items: Txn[]; total: number }[] = [];
+    let hidden = 0;
     for (const t of transactions) {
+      // Transfers/top-ups are hidden unless toggled on (a search always finds them).
+      if (!showTransfers && !q && NOT_COUNTED.includes(t.category)) { hidden++; continue; }
       if (filter === "expense" && t.amount >= 0) continue;
       if (filter === "income" && t.amount < 0) continue;
       if (q && !t.description.toLowerCase().includes(q) && !CATEGORIES[t.category].label.toLowerCase().includes(q)) continue;
@@ -41,8 +45,8 @@ export default function Transactions() {
       if (last && last.date === t.date) { last.items.push(t); last.total += t.amount; }
       else out.push({ date: t.date, items: [t], total: t.amount });
     }
-    return out;
-  }, [transactions, query, filter]);
+    return { groups: out, hidden };
+  }, [transactions, query, filter, showTransfers]);
 
   return (
     <Screen title="Transactions" subtitle="Everything in and out"
@@ -53,7 +57,15 @@ export default function Transactions() {
         <Chip label="All" selected={filter === "all"} onPress={() => setFilter("all")} />
         <Chip label="Expenses" selected={filter === "expense"} onPress={() => setFilter("expense")} />
         <Chip label="Income" selected={filter === "income"} onPress={() => setFilter("income")} />
+        <Chip label="Transfers" selected={showTransfers} onPress={() => setShowTransfers((v) => !v)}
+          icon={<ArrowLeftRight size={14} color={showTransfers ? colors.onAccent : colors.muted} />} />
       </View>
+      {hidden > 0 && (
+        <AppText variant="caption" color="muted">
+          {hidden} transfers and top-ups hidden · they don't count as spending.{" "}
+          <AppText variant="caption" color="accent" onPress={() => setShowTransfers(true)} accessibilityRole="button">Show</AppText>
+        </AppText>
+      )}
 
       {groups.length === 0 ? (
         <EmptyState icon={<SearchX size={26} color={colors.muted} />} title="No matching transactions"
