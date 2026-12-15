@@ -21,6 +21,7 @@ const toBudget = (b: ApiBudget): Budget => ({ category: b.category, limit: b.mon
 type ApiPlan = { id: string; name: string; amount: number; start_date: string; end_date: string; categories: CategoryKey[]; color: string };
 const toPlan = (p: ApiPlan): Plan => ({ id: p.id, name: p.name, amount: p.amount, start: p.start_date, end: p.end_date, categories: p.categories, color: p.color });
 const fromPlan = (p: Omit<Plan, "id">) => ({ name: p.name, amount: p.amount, start_date: p.start, end_date: p.end, categories: p.categories, color: p.color });
+export type ScannedReceipt = { merchant: string; amount: number; date: string | null; category: CategoryKey; currency: string };
 export type AccountInput = { name: string; type: string; color: string; openingBalance?: number };
 
 const byDateDesc = (a: Txn, b: Txn) => b.date.localeCompare(a.date);
@@ -41,6 +42,7 @@ type DataValue = {
   createCategory: (c: Omit<CustomCategory, "key">) => Promise<CustomCategory>;
   updateCategory: (key: string, c: Partial<Omit<CustomCategory, "key" | "kind">>) => Promise<void>;
   deleteCategory: (key: string) => Promise<void>;
+  scanReceipt: (image: { base64: string; mediaType: string }) => Promise<ScannedReceipt>;
   banks: Bank[];
   status: Status;
   error: string | null;
@@ -219,6 +221,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await load("refresh"); // its transactions moved to Other; budgets/plans changed
   }, [load]);
 
+  const scanReceipt = useCallback((image: { base64: string; mediaType: string }) =>
+    api<ScannedReceipt>("/receipts/scan", { method: "POST", body: { image_base64: image.base64, media_type: image.mediaType } }), []);
+
   const savePlan = useCallback(async (plan: Omit<Plan, "id">, id?: string) => {
     const saved = toPlan(await api<ApiPlan>(id ? `/plans/${id}` : "/plans", { method: id ? "PUT" : "POST", body: fromPlan(plan) }));
     setPlans((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)].sort((x, y) => y.start.localeCompare(x.start)));
@@ -309,7 +314,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       value={{
         transactions, accounts, budgets, plans, banks, status, error, refreshing,
         savePlan, deletePlan, createAccount, updateAccount, removeAccount,
-        categories, cat, expenseKeys, incomeKeys, createCategory, updateCategory, deleteCategory,
+        categories, cat, expenseKeys, incomeKeys, createCategory, updateCategory, deleteCategory, scanReceipt,
         refresh, addTransaction, deleteTransaction, updateTransaction, setBudget, deleteBudget,
         exportData, deleteAllData, deleteAccount, startWithDemoData, startFresh,
         listBankProviders, connectBank, syncBanks, disconnectBank,

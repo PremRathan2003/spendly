@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     app_urls: str = ""  # comma-separated web app URLs (e.g. https://spendly.vercel.app) allowed as bank return pages
     app_secret: str | None = None  # signs the short-lived "state" value in the bank login flow
     token_key: str | None = None  # Fernet key that encrypts bank session ids in the database
+    anthropic_api_key: str | None = None  # for receipt scanning (Claude vision); scanning is off without it
+    receipt_model: str = "claude-haiku-5-5"
+    receipt_daily_limit: int = 30  # scans per user per day, to keep costs predictable
 
     @property
     def banks_ready(self) -> bool:

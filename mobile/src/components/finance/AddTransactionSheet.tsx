@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
+import { Camera, ImageUp, ScanLine } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -12,11 +13,18 @@ import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
 import type { CategoryKey } from "@/data/types";
-import { todayISO } from "@/lib/date";
+import { fromISO, todayISO } from "@/lib/date";
+import { pickReceiptImage } from "@/lib/receipt";
+import { addDays } from "@/lib/period";
+
+const dayFmt = new Intl.DateTimeFormat("en-IE", { weekday: "short", day: "numeric", month: "short" });
 
 export function AddTransactionSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const { accounts: allAccounts, addTransaction, cat, expenseKeys, incomeKeys } = useData();
+  const { accounts: allAccounts, addTransaction, cat, expenseKeys, incomeKeys, scanReceipt } = useData();
+  const [date, setDate] = useState(todayISO());
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState<string | null>(null);
   const [labels, setLabels] = useState("");
   // Bank accounts are kept in sync with the bank itself, so manual entries go into manual accounts only.
   const accounts = allAccounts.filter((a) => a.source !== "bank");
@@ -41,13 +49,37 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
     setCategory(k === "expense" ? "groceries" : "income");
   };
 
+  const scan = async (source: "camera" | "library") => {
+    setError(null);
+    setScanned(null);
+    try {
+      const img = await pickReceiptImage(source);
+      if (!img) return;
+      setScanning(true);
+      const r = await scanReceipt(img);
+      setKind("expense");
+      setAmount(r.amount.toFixed(2));
+      setDescription(r.merchant);
+      setCategory(r.category);
+      if (r.date) setDate(r.date);
+      setScanned(r.currency !== "EUR"
+        ? `Read from your receipt. Note: it's in ${r.currency}; enter the euro amount if it differs.`
+        : "Filled in from your receipt. Check it, then save.");
+      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const save = async () => {
     if (!valid || saving) return;
     setSaving(true);
     setError(null);
     try {
       await addTransaction({
-        date: todayISO(),
+        date,
         description: description.trim(),
         amount: kind === "expense" ? -value : value,
         category,
@@ -55,6 +87,8 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
         labels: labels.split(",").map((l) => l.trim().replace(/^#/, "").toLowerCase()).filter(Boolean).slice(0, 5),
       });
       setLabels("");
+      setDate(todayISO());
+      setScanned(null);
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setAmount("");
       setDescription("");
@@ -69,6 +103,36 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Add transaction">
+      <View style={[styles.scan, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
+        {scanning ? (
+          <View style={[styles.row, { alignItems: "center", paddingVertical: spacing.sm }]}>
+            <ActivityIndicator color={colors.accent} />
+            <AppText color="muted">Reading your receipt…</AppText>
+          </View>
+        ) : (
+          <>
+            <View style={[styles.row, { alignItems: "center" }]}>
+              <ScanLine size={18} color={colors.accent} />
+              <View style={{ flex: 1 }}>
+                <AppText variant="subtitle" style={{ fontSize: 15 }}>Scan a receipt</AppText>
+                <AppText variant="caption" color="muted">Amount, date, shop and category fill themselves in.</AppText>
+              </View>
+            </View>
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Button title="Take photo" variant="secondary" fullWidth onPress={() => scan("camera")}
+                  icon={<Camera size={16} color={colors.text} />} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title="Upload" variant="secondary" fullWidth onPress={() => scan("library")}
+                  icon={<ImageUp size={16} color={colors.text} />} />
+              </View>
+            </View>
+          </>
+        )}
+      </View>
+      {scanned && <Notice tone="success" text={scanned} />}
+
       <View style={styles.row}>
         <Chip label="Expense" selected={kind === "expense"} onPress={() => switchKind("expense")} />
         <Chip label="Income" selected={kind === "income"} onPress={() => switchKind("income")} />
@@ -95,6 +159,15 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
                 icon={<Icon size={14} color={sel ? colors.onAccent : color} />} />
             );
           })}
+        </View>
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <AppText variant="caption" color="muted">Date</AppText>
+        <View style={styles.wrap}>
+          <Chip label="Today" selected={date === todayISO()} onPress={() => setDate(todayISO())} />
+          <Chip label="Yesterday" selected={date === addDays(todayISO(), -1)} onPress={() => setDate(addDays(todayISO(), -1))} />
+          {date !== todayISO() && date !== addDays(todayISO(), -1) && <Chip label={dayFmt.format(fromISO(date))} selected onPress={() => {}} />}
         </View>
       </View>
 
@@ -126,4 +199,5 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: spacing.sm },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  scan: { gap: spacing.md, padding: spacing.md, borderRadius: 16, borderWidth: 1, borderStyle: "dashed" },
 });

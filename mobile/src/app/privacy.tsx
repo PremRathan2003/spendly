@@ -18,6 +18,7 @@ const sections: { h: string; p: string[] }[] = [
     "Account details: your name and email address, and a securely hashed password (handled by our login provider, Supabase).",
     "Finance data you add: accounts, transactions, categories and budgets you create in the app.",
     "Bank data (only if you choose to connect a bank): account names, balances and up to 90 days of transactions, received read-only through Enable Banking, a regulated Account Information Service Provider. We never see or store your bank password.",
+    "Receipt photos (only if you use receipt scanning): used once to fill in a transaction, then discarded. Only the transaction you save is kept.",
     "Basic technical logs (such as request times and errors) that our hosting providers keep to run the service securely.",
   ]},
   { h: "Why we use it", p: [
@@ -30,6 +31,7 @@ const sections: { h: string; p: string[] }[] = [
     "Render (our API server), hosted in the EU (Frankfurt, Germany).",
     "Vercel (hosting for the website's code; it doesn't store your finance data).",
     "Enable Banking Oy (Finland), for bank connections only.",
+    "Anthropic (USA), only when you scan a receipt: the photo is sent to read the shop, amount and date, under standard contractual clauses. Spendly doesn't store the photo, and Anthropic doesn't use it to train its models.",
     "These providers act as our processors and only handle data to run Spendly.",
   ]},
   { h: "How long we keep it", p: [

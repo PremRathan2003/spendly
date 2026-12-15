@@ -25,6 +25,8 @@ services:
         sync: false
       - key: TOKEN_KEY
         sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
       - key: ENABLEBANKING_APP_ID
         sync: false
       - key: ENABLEBANKING_PRIVATE_KEY

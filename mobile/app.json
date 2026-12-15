@@ -44,7 +44,15 @@
         }
       ],
       "expo-font",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Spendly uses your photos so you can scan a receipt you've already taken.",
+          "cameraPermission": "Spendly uses the camera to scan receipts.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
