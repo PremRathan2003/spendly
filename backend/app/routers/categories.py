@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from ..access import accessible_ids_query
 from ..auth import CurrentUser, current_user
 from ..db import get_db
 from ..models import Budget, Category, MerchantRule, Plan, Transaction
@@ -31,7 +32,13 @@ def _own(db: Session, user: CurrentUser, key: str) -> Category:
 
 @router.get("", response_model=list[CategoryOut])
 def list_categories(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
-    return db.scalars(select(Category).where(Category.user_id == user.id).order_by(Category.created_at)).all()
+    """Your own categories, plus (read-only) custom categories used on transactions in shared wallets you're in."""
+    mine = db.scalars(select(Category).where(Category.user_id == user.id).order_by(Category.created_at)).all()
+    used = select(Transaction.category).where(
+        Transaction.account_id.in_(accessible_ids_query(user)), Transaction.user_id != user.id).distinct()
+    theirs = db.scalars(select(Category).where(Category.user_id != user.id, Category.key.in_(used))).all()
+    return [CategoryOut.model_validate(c) for c in mine] + \
+        [CategoryOut(key=c.key, label=c.label, icon=c.icon, color=c.color, kind=c.kind, mine=False) for c in theirs]
 
 
 @router.post("", response_model=CategoryOut, status_code=201)

@@ -11,6 +11,7 @@ import { formatSigned } from "@/lib/format";
 export function TransactionRow({ txn, last, meta = "date", onPress }: { txn: Txn; last?: boolean; meta?: "date" | "account"; onPress?: (t: Txn) => void }) {
   const { colors } = useTheme();
   const { accounts, cat } = useData();
+  const by = txn.author ? ` · by ${txn.author}` : "";
   const tags = txn.labels?.length ? ` · ${txn.labels.map((l) => `#${l}`).join(" ")}` : "";
   const sub = meta === "account" ? accounts.find((a) => a.id === txn.accountId)?.name ?? "" : relativeDay(txn.date);
 
@@ -29,7 +30,7 @@ export function TransactionRow({ txn, last, meta = "date", onPress }: { txn: Txn
       <CategoryIcon category={txn.category} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText variant="subtitle" style={{ fontSize: 15 }} numberOfLines={1}>{txn.description}</AppText>
-        <AppText variant="caption" color="muted" numberOfLines={1}>{cat(txn.category).label} · {sub}{tags}</AppText>
+        <AppText variant="caption" color="muted" numberOfLines={1}>{cat(txn.category).label} · {sub}{by}{tags}</AppText>
       </View>
       <AppText variant="subtitle" numeric color={txn.amount < 0 ? "text" : "success"}>{formatSigned(txn.amount)}</AppText>
     </Pressable>

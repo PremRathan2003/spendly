@@ -12,6 +12,7 @@ import { spacing } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
 import { useTheme } from "@/context/ThemeContext";
 import type { Account } from "@/data/types";
+import { SharingSection } from "./SharingSection";
 import { errorMessage } from "@/lib/api";
 
 // Add a wallet (cash, savings, card…) or edit one. Bank accounts can be renamed/recoloured, not deleted.
@@ -39,6 +40,7 @@ export function AccountSheet({ visible, editing, onClose }: { visible: boolean; 
   const openingValue = opening.trim() ? parseFloat(opening.replace(",", ".")) : 0;
   const valid = name.trim().length > 0 && !Number.isNaN(openingValue);
   const fromBank = editing?.source === "bank";
+  const isMember = editing?.role === "member";
 
   const save = async () => {
     if (!valid) return;
@@ -70,7 +72,13 @@ export function AccountSheet({ visible, editing, onClose }: { visible: boolean; 
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={editing ? "Edit account" : "New account"}>
+    <Sheet visible={visible} onClose={onClose} title={isMember ? editing!.name : editing ? "Edit account" : "New account"}>
+      {isMember ? (
+        <>
+          <AppText color="muted">This is a shared wallet someone else owns. You can add and edit its transactions; only the owner can rename or delete it.</AppText>
+          <SharingSection account={editing!} onLeft={onClose} />
+        </>
+      ) : (<>
       <Input label="Name" placeholder="e.g. Cash wallet, Savings pot" value={name} onChangeText={setName} maxLength={80} autoFocus={!editing} />
 
       <View style={{ gap: spacing.sm }}>
@@ -105,6 +113,8 @@ export function AccountSheet({ visible, editing, onClose }: { visible: boolean; 
       {error && <Notice tone="danger" text={error} />}
       <Button title={editing ? "Save changes" : "Add account"} onPress={save} disabled={!valid} loading={busy === "save"} fullWidth />
 
+      {editing && !fromBank && <SharingSection account={editing} onLeft={onClose} />}
+
       {editing && (fromBank ? (
         <AppText variant="caption" color="muted">This account comes from your bank. To remove it, disconnect the bank on this page.</AppText>
       ) : (
@@ -112,6 +122,7 @@ export function AccountSheet({ visible, editing, onClose }: { visible: boolean; 
           variant={confirming ? "danger" : "ghost"} loading={busy === "delete"} fullWidth onPress={remove}
           icon={<Trash2 size={16} color={confirming ? "#FFFFFF" : colors.danger} />} />
       ))}
+      </>)}
     </Sheet>
   );
 }

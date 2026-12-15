@@ -10,6 +10,7 @@ import { AddTransactionSheet } from "@/components/finance/AddTransactionSheet";
 import { CategoryIcon } from "@/components/finance/CategoryIcon";
 import { DashCard, Delta } from "@/components/finance/DashCard";
 import { ReviewSheet } from "@/components/finance/ReviewSheet";
+import { InviteCards } from "@/components/finance/InviteCards";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { TransactionSheet } from "@/components/finance/TransactionSheet";
 import { Welcome } from "@/components/finance/Welcome";
@@ -69,7 +70,7 @@ export default function Home() {
   }, [transactions, accounts, p, cat]);
 
   if (accounts.length === 0) {
-    return <Screen subtitle={greeting()} title={name}><Welcome /></Screen>;
+    return <Screen subtitle={greeting()} title={name}><InviteCards /><Welcome /></Screen>;
   }
 
   const balDelta = d.balance - (d.series[0] ?? d.balance);
@@ -87,6 +88,8 @@ export default function Home() {
       <View style={{ gap }}>
         {/* Period picker */}
         <Segmented options={PERIODS} value={periodKey} onChange={setPeriodKey} stretch={!isDesktop} />
+
+        <InviteCards />
 
         {/* Hero: balance + the three numbers that matter */}
         <Card style={{ padding: isDesktop ? spacing.xxl : spacing.lg, gap: spacing.xl }}>

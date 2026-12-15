@@ -115,3 +115,22 @@ class Category(Base):
     color: Mapped[str] = mapped_column(String(9), default="#8B5CF6")
     kind: Mapped[str] = mapped_column(String(10), default="expense")  # expense | income
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AccountMember(Base):
+    """Who a (manual) wallet is shared with. The owner gets a row too once sharing starts.
+
+    status: pending (invited by email, not accepted yet) | active.
+    """
+    __tablename__ = "account_members"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    email: Mapped[str] = mapped_column(String(254), index=True)  # lowercase
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    role: Mapped[str] = mapped_column(String(10), default="member")  # owner | member
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | active
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (UniqueConstraint("account_id", "email", name="uq_account_members_account_email"),)

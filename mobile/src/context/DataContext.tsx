@@ -2,21 +2,21 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Platform } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import type { Account, Bank, Budget, CategoryKey, CustomCategory, Plan, Txn } from "@/data/types";
+import type { Account, Bank, Budget, CategoryKey, CustomCategory, Invite, Member, Plan, Txn } from "@/data/types";
 import { EXPENSE_CATEGORIES, makeCategoryLookup, type CategoryInfo } from "@/constants/categories";
 import { api, errorMessage } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "./AuthContext";
 
 // Shapes returned by the FastAPI backend (snake_case)
-type ApiAccount = { id: string; name: string; type: string; color: string; source: string; balance: number };
-type ApiTxn = { id: string; date: string; description: string; amount: number; category: CategoryKey; account_id: string; source: string; labels?: string[] };
+type ApiAccount = { id: string; name: string; type: string; color: string; source: string; balance: number; role?: string; members?: number };
+type ApiTxn = { id: string; date: string; description: string; amount: number; category: CategoryKey; account_id: string; source: string; labels?: string[]; author?: string | null };
 type ApiBudget = { category: CategoryKey; monthly_limit: number };
 type ApiBank = { id: string; provider_name: string; last_synced_at: string | null; accounts: number };
 
-const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color, source: a.source === "bank" ? "bank" : "manual" });
+const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color, source: a.source === "bank" ? "bank" : "manual", role: a.role === "member" ? "member" : "owner", members: a.members ?? 0 });
 const toBank = (b: ApiBank): Bank => ({ id: b.id, providerName: b.provider_name, lastSyncedAt: b.last_synced_at, accounts: b.accounts });
-const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id, source: t.source === "bank" ? "bank" : "manual", labels: t.labels ?? [] });
+const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id, source: t.source === "bank" ? "bank" : "manual", labels: t.labels ?? [], author: t.author ?? null });
 const toBudget = (b: ApiBudget): Budget => ({ category: b.category, limit: b.monthly_limit });
 type ApiPlan = { id: string; name: string; amount: number; start_date: string; end_date: string; categories: CategoryKey[]; color: string };
 const toPlan = (p: ApiPlan): Plan => ({ id: p.id, name: p.name, amount: p.amount, start: p.start_date, end: p.end_date, categories: p.categories, color: p.color });
@@ -42,6 +42,12 @@ type DataValue = {
   createCategory: (c: Omit<CustomCategory, "key">) => Promise<CustomCategory>;
   updateCategory: (key: string, c: Partial<Omit<CustomCategory, "key" | "kind">>) => Promise<void>;
   deleteCategory: (key: string) => Promise<void>;
+  invites: Invite[];
+  acceptInvite: (id: string) => Promise<void>;
+  declineInvite: (id: string) => Promise<void>;
+  listMembers: (accountId: string) => Promise<Member[]>;
+  inviteMember: (accountId: string, email: string) => Promise<void>;
+  removeMember: (accountId: string, memberId: string) => Promise<void>;
   scanReceipt: (image: { base64: string; mediaType: string }) => Promise<ScannedReceipt>;
   banks: Bank[];
   status: Status;
@@ -82,6 +88,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [categories, setCategories] = useState<CustomCategory[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -92,15 +99,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (mode === "initial") setStatus("loading");
     else setRefreshing(true);
     try {
-      const [a, t, b, k, p, c] = await Promise.all([
+      const [a, t, b, k, p, c, inv] = await Promise.all([
         api<ApiAccount[]>("/accounts"),
         api<ApiTxn[]>("/transactions?limit=500"),
         api<ApiBudget[]>("/budgets"),
         api<ApiBank[]>("/banks"),
         api<ApiPlan[]>("/plans").catch(() => [] as ApiPlan[]), // older backend: no plans yet
         api<CustomCategory[]>("/categories").catch(() => [] as CustomCategory[]),
+        api<{ id: string; account_name: string; invited_by: string }[]>("/invites").catch(() => []),
       ]);
       setCategories(c);
+      setInvites(inv.map((x) => ({ id: x.id, accountName: x.account_name, invitedBy: x.invited_by })));
       setPlans(p.map(toPlan));
       setAccounts(a.map(toAccount));
       setTransactions(t.map(toTxn));
@@ -132,6 +141,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setBudgets([]);
     setPlans([]);
     setCategories([]);
+    setInvites([]);
     setBanks([]);
     if (userId) load("initial");
   }, [userId, load]);
@@ -199,10 +209,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const cat = useMemo(() => makeCategoryLookup(categories), [categories]);
   const expenseKeys = useMemo(() => [
     ...EXPENSE_CATEGORIES.filter((k) => k !== "other"),
-    ...categories.filter((c) => c.kind === "expense").map((c) => c.key),
+    ...categories.filter((c) => c.kind === "expense" && c.mine !== false).map((c) => c.key),
     "other",
   ], [categories]);
-  const incomeKeys = useMemo(() => ["income", ...categories.filter((c) => c.kind === "income").map((c) => c.key)], [categories]);
+  const incomeKeys = useMemo(() => ["income", ...categories.filter((c) => c.kind === "income" && c.mine !== false).map((c) => c.key)], [categories]);
 
   const createCategory = useCallback(async (c: Omit<CustomCategory, "key">) => {
     const saved = await api<CustomCategory>("/categories", { method: "POST", body: c });
@@ -219,6 +229,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await api(`/categories/${key}`, { method: "DELETE" });
     setCategories((prev) => prev.filter((x) => x.key !== key));
     await load("refresh"); // its transactions moved to Other; budgets/plans changed
+  }, [load]);
+
+  const acceptInvite = useCallback(async (id: string) => {
+    await api(`/invites/${id}/accept`, { method: "POST" });
+    await load("refresh");
+  }, [load]);
+  const declineInvite = useCallback(async (id: string) => {
+    await api(`/invites/${id}/decline`, { method: "POST" });
+    setInvites((prev) => prev.filter((x) => x.id !== id));
+  }, []);
+  const listMembers = useCallback(async (accountId: string) =>
+    (await api<{ id: string; email: string; role: string; status: string; is_me: boolean }[]>(`/accounts/${accountId}/members`))
+      .map((m): Member => ({ id: m.id, email: m.email, role: m.role === "owner" ? "owner" : "member", status: m.status === "active" ? "active" : "pending", isMe: m.is_me })), []);
+  const inviteMember = useCallback(async (accountId: string, email: string) => {
+    await api(`/accounts/${accountId}/members`, { method: "POST", body: { email } });
+  }, []);
+  const removeMember = useCallback(async (accountId: string, memberId: string) => {
+    await api(`/accounts/${accountId}/members/${memberId}`, { method: "DELETE" });
+    await load("refresh"); // balances/access may change (e.g. you left)
   }, [load]);
 
   const scanReceipt = useCallback((image: { base64: string; mediaType: string }) =>
@@ -315,6 +344,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         transactions, accounts, budgets, plans, banks, status, error, refreshing,
         savePlan, deletePlan, createAccount, updateAccount, removeAccount,
         categories, cat, expenseKeys, incomeKeys, createCategory, updateCategory, deleteCategory, scanReceipt,
+        invites, acceptInvite, declineInvite, listMembers, inviteMember, removeMember,
         refresh, addTransaction, deleteTransaction, updateTransaction, setBudget, deleteBudget,
         exportData, deleteAllData, deleteAccount, startWithDemoData, startFresh,
         listBankProviders, connectBank, syncBanks, disconnectBank,

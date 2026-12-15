@@ -55,6 +55,8 @@ class AccountOut(BaseModel):
     color: str
     source: str
     balance: float
+    role: str = "owner"  # owner | member (a shared wallet someone else owns)
+    members: int = 0     # people in the wallet when shared (0 = not shared)
 
 
 class TxnIn(BaseModel):
@@ -92,6 +94,7 @@ class TxnOut(BaseModel):
     account_id: uuid.UUID
     source: str
     labels: list[str] = []
+    author: str | None = None  # who added it, when someone else added it to a shared wallet
     applied_to: int = 0  # after a category change: how many other transactions from the same merchant were updated too
 
     @field_validator("labels", mode="before")
@@ -188,3 +191,4 @@ class CategoryOut(BaseModel):
     icon: str
     color: str
     kind: str
+    mine: bool = True  # False = someone else's category, seen on a shared wallet

@@ -14,7 +14,8 @@ import { CategorySheet } from "./CategorySheet";
 // Settings section: your own categories (tap to edit) + the built-in ones for reference.
 export function CategoriesManager() {
   const { colors } = useTheme();
-  const { categories, expenseKeys, cat } = useData();
+  const { categories: all, expenseKeys, cat } = useData();
+  const categories = all.filter((c) => c.mine !== false); // others' categories from shared wallets aren't editable
   const [sheet, setSheet] = useState<{ open: boolean; editing: CustomCategory | null }>({ open: false, editing: null });
   const builtIn = expenseKeys.filter((k) => !cat(k).custom);
 

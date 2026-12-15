@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..auth import CurrentUser, current_user
 from ..config import settings
 from ..db import get_db
-from ..models import Account, BankConnection, Budget, Category, MerchantRule, Plan, Transaction
+from ..models import Account, AccountMember, BankConnection, Budget, Category, MerchantRule, Plan, Transaction
 from ..services import enablebanking as eb
 from ..services.crypto import decrypt
 
@@ -76,6 +76,9 @@ def delete_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
         except Exception:
             pass  # consent may already have expired; we still delete our copy
     db.execute(delete(Transaction).where(Transaction.user_id == user.id))
+    db.execute(delete(AccountMember).where(AccountMember.user_id == user.id))
+    if user.email:
+        db.execute(delete(AccountMember).where(AccountMember.email == user.email.strip().lower()))
     db.execute(delete(Budget).where(Budget.user_id == user.id))
     db.execute(delete(Plan).where(Plan.user_id == user.id))
     db.execute(delete(Category).where(Category.user_id == user.id))

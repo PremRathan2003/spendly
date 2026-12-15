@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from ..access import accessible_ids_query
 from ..auth import CurrentUser, current_user
 from ..db import get_db
 from ..models import Transaction
@@ -20,7 +21,7 @@ def summary(
     """Everything the dashboard needs in one call: totals, spend by category, last 6 months."""
     key = month or this_month()
     start, end = month_range(key)
-    in_month = (Transaction.user_id == user.id, Transaction.date >= start, Transaction.date < end,
+    in_month = (Transaction.account_id.in_(accessible_ids_query(user)), Transaction.date >= start, Transaction.date < end,
                 Transaction.category != "transfers")
 
     income, expenses = db.execute(
@@ -43,7 +44,7 @@ def summary(
     per_month = dict(
         db.execute(
             select(month_col, func.sum(-Transaction.amount))
-            .where(Transaction.user_id == user.id, Transaction.date >= six_start, Transaction.date < end,
+            .where(Transaction.account_id.in_(accessible_ids_query(user)), Transaction.date >= six_start, Transaction.date < end,
                    Transaction.amount < 0, Transaction.category != "transfers")
             .group_by(month_col)
         ).all()

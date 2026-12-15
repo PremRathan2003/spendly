@@ -4,7 +4,7 @@ export type BuiltinCategory =
 /** A built-in category, or one of the user's own (keys like "c_1a2b3c4d"). */
 export type CategoryKey = string;
 
-export type CustomCategory = { key: string; label: string; icon: string; color: string; kind: "expense" | "income" };
+export type CustomCategory = { key: string; label: string; icon: string; color: string; kind: "expense" | "income"; mine?: boolean };
 
 export type Txn = {
   id: string;
@@ -15,9 +15,16 @@ export type Txn = {
   accountId: string;
   source?: "manual" | "bank";
   labels?: string[];
+  author?: string | null; // who added it, when it was someone else (shared wallets)
 };
 
-export type Account = { id: string; name: string; type: string; balance: number; color: string; source?: "manual" | "bank" };
+export type Account = {
+  id: string; name: string; type: string; balance: number; color: string; source?: "manual" | "bank";
+  role?: "owner" | "member"; // member = a shared wallet someone else owns
+  members?: number;          // people in it when shared (0 = private)
+};
+export type Invite = { id: string; accountName: string; invitedBy: string };
+export type Member = { id: string; email: string; role: "owner" | "member"; status: "pending" | "active"; isMe: boolean };
 export type Bank = { id: string; providerName: string; lastSyncedAt: string | null; accounts: number };
 export type Budget = { category: CategoryKey; limit: number };
 
