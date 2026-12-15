@@ -3,7 +3,7 @@ import uuid
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import model_validator, BaseModel, ConfigDict, Field, field_validator
 
 CategoryKey = Literal[
     "groceries", "eatingOut", "transport", "rent", "bills", "subscriptions", "shopping", "income", "transfers", "other"
@@ -88,3 +88,36 @@ class Summary(BaseModel):
     net: float
     by_category: list[CategoryTotal]
     last_months: list[MonthTotal]
+
+
+class AccountUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    type: str | None = Field(default=None, max_length=40)
+    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+class PlanIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    amount: Decimal = Field(gt=0, le=1_000_000)
+    start_date: dt.date
+    end_date: dt.date
+    categories: list[CategoryKey] = []
+    color: str = Field(default="#22C55E", pattern=r"^#[0-9A-Fa-f]{6}$")
+
+    @model_validator(mode="after")
+    def _dates(self):
+        if self.end_date < self.start_date:
+            raise ValueError("End date must be on or after the start date")
+        if (self.end_date - self.start_date).days > 366:
+            raise ValueError("A plan can be at most a year long")
+        return self
+
+
+class PlanOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    amount: float
+    start_date: dt.date
+    end_date: dt.date
+    categories: list[str]
+    color: str

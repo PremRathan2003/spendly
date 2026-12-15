@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Platform } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import type { Account, Bank, Budget, CategoryKey, Txn } from "@/data/types";
+import type { Account, Bank, Budget, CategoryKey, Plan, Txn } from "@/data/types";
 import { api, errorMessage } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "./AuthContext";
@@ -17,6 +17,11 @@ const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a
 const toBank = (b: ApiBank): Bank => ({ id: b.id, providerName: b.provider_name, lastSyncedAt: b.last_synced_at, accounts: b.accounts });
 const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id, source: t.source === "bank" ? "bank" : "manual" });
 const toBudget = (b: ApiBudget): Budget => ({ category: b.category, limit: b.monthly_limit });
+type ApiPlan = { id: string; name: string; amount: number; start_date: string; end_date: string; categories: CategoryKey[]; color: string };
+const toPlan = (p: ApiPlan): Plan => ({ id: p.id, name: p.name, amount: p.amount, start: p.start_date, end: p.end_date, categories: p.categories, color: p.color });
+const fromPlan = (p: Omit<Plan, "id">) => ({ name: p.name, amount: p.amount, start_date: p.start, end_date: p.end, categories: p.categories, color: p.color });
+export type AccountInput = { name: string; type: string; color: string; openingBalance?: number };
+
 const byDateDesc = (a: Txn, b: Txn) => b.date.localeCompare(a.date);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -26,6 +31,7 @@ type DataValue = {
   transactions: Txn[];
   accounts: Account[];
   budgets: Budget[];
+  plans: Plan[];
   banks: Bank[];
   status: Status;
   error: string | null;
@@ -36,6 +42,11 @@ type DataValue = {
   updateTransaction: (id: string, changes: { category?: CategoryKey; description?: string }) => Promise<number>;
   setBudget: (category: CategoryKey, limit: number) => Promise<void>;
   deleteBudget: (category: CategoryKey) => Promise<void>;
+  savePlan: (plan: Omit<Plan, "id">, id?: string) => Promise<void>;
+  deletePlan: (id: string) => Promise<void>;
+  createAccount: (a: AccountInput) => Promise<void>;
+  updateAccount: (id: string, a: Partial<AccountInput>) => Promise<void>;
+  removeAccount: (id: string) => Promise<void>;
   exportData: () => Promise<unknown>;
   deleteAllData: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -58,6 +69,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Txn[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -68,12 +80,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (mode === "initial") setStatus("loading");
     else setRefreshing(true);
     try {
-      const [a, t, b, k] = await Promise.all([
+      const [a, t, b, k, p] = await Promise.all([
         api<ApiAccount[]>("/accounts"),
         api<ApiTxn[]>("/transactions?limit=500"),
         api<ApiBudget[]>("/budgets"),
         api<ApiBank[]>("/banks"),
+        api<ApiPlan[]>("/plans").catch(() => [] as ApiPlan[]), // older backend: no plans yet
       ]);
+      setPlans(p.map(toPlan));
       setAccounts(a.map(toAccount));
       setTransactions(t.map(toTxn));
       setBudgets(b.map(toBudget));
@@ -102,6 +116,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setTransactions([]);
     setAccounts([]);
     setBudgets([]);
+    setPlans([]);
     setBanks([]);
     if (userId) load("initial");
   }, [userId, load]);
@@ -166,6 +181,34 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setBudgets((prev) => prev.filter((b) => b.category !== category));
   }, []);
 
+  const savePlan = useCallback(async (plan: Omit<Plan, "id">, id?: string) => {
+    const saved = toPlan(await api<ApiPlan>(id ? `/plans/${id}` : "/plans", { method: id ? "PUT" : "POST", body: fromPlan(plan) }));
+    setPlans((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)].sort((x, y) => y.start.localeCompare(x.start)));
+  }, []);
+
+  const deletePlan = useCallback(async (id: string) => {
+    await api(`/plans/${id}`, { method: "DELETE" });
+    setPlans((prev) => prev.filter((x) => x.id !== id));
+  }, []);
+
+  const createAccount = useCallback(async (a: AccountInput) => {
+    const saved = await api<ApiAccount>("/accounts", {
+      method: "POST", body: { name: a.name, type: a.type, color: a.color, opening_balance: a.openingBalance ?? 0 },
+    });
+    setAccounts((prev) => [...prev, toAccount(saved)]);
+  }, []);
+
+  const updateAccount = useCallback(async (id: string, a: Partial<AccountInput>) => {
+    const saved = await api<ApiAccount>(`/accounts/${id}`, { method: "PATCH", body: { name: a.name, type: a.type, color: a.color } });
+    setAccounts((prev) => prev.map((x) => (x.id === id ? toAccount(saved) : x)));
+  }, []);
+
+  const removeAccount = useCallback(async (id: string) => {
+    await api(`/accounts/${id}`, { method: "DELETE" });
+    setAccounts((prev) => prev.filter((x) => x.id !== id));
+    setTransactions((prev) => prev.filter((t) => t.accountId !== id));
+  }, []);
+
   const exportData = useCallback(() => api<unknown>("/me/export"), []);
 
   const deleteAccount = useCallback(async () => {
@@ -226,7 +269,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   return (
     <DataContext.Provider
       value={{
-        transactions, accounts, budgets, banks, status, error, refreshing,
+        transactions, accounts, budgets, plans, banks, status, error, refreshing,
+        savePlan, deletePlan, createAccount, updateAccount, removeAccount,
         refresh, addTransaction, deleteTransaction, updateTransaction, setBudget, deleteBudget,
         exportData, deleteAllData, deleteAccount, startWithDemoData, startFresh,
         listBankProviders, connectBank, syncBanks, disconnectBank,

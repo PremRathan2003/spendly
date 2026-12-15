@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..auth import CurrentUser, current_user
 from ..config import settings
 from ..db import get_db
-from ..models import Account, BankConnection, Budget, Transaction
+from ..models import Account, BankConnection, Budget, MerchantRule, Plan, Transaction
 from ..services import enablebanking as eb
 from ..services.crypto import decrypt
 
@@ -31,6 +31,7 @@ def export_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
     accounts = db.scalars(select(Account).where(Account.user_id == user.id).order_by(Account.created_at)).all()
     txns = db.scalars(select(Transaction).where(Transaction.user_id == user.id).order_by(Transaction.date.desc())).all()
     budgets = db.scalars(select(Budget).where(Budget.user_id == user.id)).all()
+    plans = db.scalars(select(Plan).where(Plan.user_id == user.id)).all()
     banks = db.scalars(select(BankConnection).where(BankConnection.user_id == user.id)).all()
     data = {
         "exported_at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -41,6 +42,8 @@ def export_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
                           "description": t.description, "amount": float(t.amount), "category": t.category,
                           "source": t.source} for t in txns],
         "budgets": [{"category": b.category, "monthly_limit": float(b.monthly_limit)} for b in budgets],
+        "plans": [{"name": p.name, "amount": float(p.amount), "start_date": p.start_date.isoformat(),
+                   "end_date": p.end_date.isoformat(), "categories": [c for c in p.categories.split(",") if c]} for p in plans],
         "bank_connections": [{"bank": c.provider_name, "connected_at": c.created_at.isoformat(),
                               "access_valid_until": c.expires_at.isoformat(),
                               "last_synced_at": c.last_synced_at.isoformat() if c.last_synced_at else None} for c in banks],
@@ -72,6 +75,8 @@ def delete_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
             pass  # consent may already have expired; we still delete our copy
     db.execute(delete(Transaction).where(Transaction.user_id == user.id))
     db.execute(delete(Budget).where(Budget.user_id == user.id))
+    db.execute(delete(Plan).where(Plan.user_id == user.id))
+    db.execute(delete(MerchantRule).where(MerchantRule.user_id == user.id))
     db.execute(delete(Account).where(Account.user_id == user.id))
     db.execute(delete(BankConnection).where(BankConnection.user_id == user.id))
     db.commit()

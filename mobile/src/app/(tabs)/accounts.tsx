@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Landmark, RefreshCw, ShieldCheck, Unlink, Wallet } from "lucide-react-native";
+import { Landmark, Plus, RefreshCw, ShieldCheck, Unlink } from "lucide-react-native";
 import { Screen } from "@/components/layout/Screen";
+import { AccountSheet } from "@/components/finance/AccountSheet";
+import { typeIcon } from "@/constants/accountTypes";
+import type { Account } from "@/data/types";
 import { BankPickerSheet } from "@/components/finance/BankPickerSheet";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -28,6 +31,7 @@ export default function Accounts() {
   const { colors } = useTheme();
   const { accounts, banks, syncBanks, disconnectBank, refresh } = useData();
   const [picking, setPicking] = useState(false);
+  const [sheet, setSheet] = useState<{ open: boolean; editing: Account | null }>({ open: false, editing: null });
   const params = useLocalSearchParams<{ bank?: string; added?: string }>();
   const [busy, setBusy] = useState<"connect" | "sync" | string | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "danger" | "warning"; text: string } | null>(null);
@@ -60,7 +64,9 @@ export default function Accounts() {
   };
 
   return (
-    <Screen title="Accounts" subtitle="Your banks and balances">
+    <Screen title="Accounts" subtitle="Wallets, cards and banks"
+      right={<Button title="Add account" variant="secondary" onPress={() => setSheet({ open: true, editing: null })}
+        icon={<Plus size={18} color={colors.text} />} />}>
       {notice && <Notice tone={notice.tone} text={notice.text} />}
 
       <Card>
@@ -72,18 +78,25 @@ export default function Accounts() {
       </Card>
 
       <Card padded={false}>
-        {accounts.map((a, i) => (
-          <View key={a.id} style={[styles.row, i < accounts.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>
-            <View style={[styles.bank, { backgroundColor: a.color }]}>
-              {a.source === "bank" ? <Landmark size={18} color="#FFFFFF" /> : <Wallet size={18} color="#FFFFFF" />}
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText variant="subtitle" style={{ fontSize: 15 }} numberOfLines={1}>{a.name}</AppText>
-              <AppText variant="caption" color="muted">{a.type} · {a.source === "bank" ? "Synced from bank" : "Manual"}</AppText>
-            </View>
-            <AppText variant="subtitle" numeric>{formatEUR(a.balance)}</AppText>
-          </View>
-        ))}
+        {accounts.map((a, i) => {
+          const Icon = typeIcon(a.type);
+          return (
+            <Pressable key={a.id} onPress={() => setSheet({ open: true, editing: a })} accessibilityRole="button"
+              accessibilityLabel={`Edit ${a.name}`}
+              style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [styles.row,
+                i < accounts.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border },
+                (hovered || pressed) && { backgroundColor: colors.surfaceAlt }]}>
+              <View style={[styles.bank, { backgroundColor: a.color }]}>
+                <Icon size={18} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText variant="subtitle" style={{ fontSize: 15 }} numberOfLines={1}>{a.name}</AppText>
+                <AppText variant="caption" color="muted">{a.type} · {a.source === "bank" ? "Synced from bank" : "Manual"}</AppText>
+              </View>
+              <AppText variant="subtitle" numeric color={a.balance < 0 ? "danger" : "text"}>{formatEUR(a.balance)}</AppText>
+            </Pressable>
+          );
+        })}
       </Card>
 
       {BANKING_ENABLED && banks.length > 0 && (
@@ -142,6 +155,7 @@ export default function Accounts() {
       )}
 
       <BankPickerSheet visible={picking} onClose={() => setPicking(false)} />
+      <AccountSheet visible={sheet.open} editing={sheet.editing} onClose={() => setSheet({ open: false, editing: null })} />
     </Screen>
   );
 }

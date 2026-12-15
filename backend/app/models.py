@@ -85,3 +85,18 @@ class MerchantRule(Base):
     category: Mapped[str] = mapped_column(String(20))
 
     __table_args__ = (UniqueConstraint("user_id", "merchant", name="uq_merchant_rules_user_merchant"),)
+
+
+class Plan(Base):
+    """A one-off spending plan, e.g. "Spain trip": an amount to spend between two dates."""
+    __tablename__ = "plans"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    start_date: Mapped[dt.date] = mapped_column(Date)
+    end_date: Mapped[dt.date] = mapped_column(Date)
+    categories: Mapped[str] = mapped_column(String(300), default="")  # comma-separated; empty = all spending
+    color: Mapped[str] = mapped_column(String(9), default="#22C55E")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

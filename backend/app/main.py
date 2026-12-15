@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import init_db
-from .routers import accounts, banks, budgets, me, summary, transactions
+from .routers import accounts, banks, budgets, me, plans, summary, transactions
 
 
 @asynccontextmanager
@@ -34,5 +34,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (me.router, accounts.router, transactions.router, budgets.router, summary.router, banks.router):
+for r in (me.router, accounts.router, transactions.router, budgets.router, plans.router, summary.router, banks.router):
     app.include_router(r)
