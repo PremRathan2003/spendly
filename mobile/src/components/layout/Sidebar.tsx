@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Href, router, usePathname } from "expo-router";
-import { ChartColumn } from "lucide-react-native";
+import { ChartColumn, Plus } from "lucide-react-native";
 import { AppText } from "@/components/ui/AppText";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { NAV_ITEMS, isActive } from "@/constants/nav";
 import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/context/ThemeContext";
 import { useAuth, useDisplayName } from "@/context/AuthContext";
+import { useData } from "@/context/DataContext";
+import { formatEUR } from "@/lib/format";
 
 export function Sidebar() {
   const { colors } = useTheme();
@@ -33,6 +35,8 @@ export function Sidebar() {
         ))}
       </View>
 
+      <SidebarAccounts />
+
       <View style={{ flex: 1 }} />
 
       {/* Footer: theme + profile */}
@@ -51,6 +55,33 @@ export function Sidebar() {
           </View>
         </View>
       </View>
+    </View>
+  );
+}
+
+// Your accounts and their balances, like a wallet list.
+function SidebarAccounts() {
+  const { colors } = useTheme();
+  const { accounts } = useData();
+  if (accounts.length === 0) return null;
+  const total = accounts.reduce((s, a) => s + a.balance, 0);
+  return (
+    <View style={{ marginTop: spacing.xl }}>
+      <View style={[styles.accRow, { marginBottom: spacing.xs }]}>
+        <AppText variant="label" color="muted" style={{ flex: 1 }}>Accounts</AppText>
+        <AppText variant="caption" numeric>{formatEUR(total)}</AppText>
+      </View>
+      {accounts.slice(0, 6).map((a) => (
+        <Pressable key={a.id} onPress={() => router.replace("/accounts" as Href)} style={styles.accRow} accessibilityRole="link">
+          <View style={[styles.accDot, { backgroundColor: a.color }]} />
+          <AppText variant="caption" numberOfLines={1} style={{ flex: 1, color: colors.muted }}>{a.name}</AppText>
+          <AppText variant="caption" numeric color={a.balance < 0 ? "danger" : "text"}>{formatEUR(a.balance)}</AppText>
+        </Pressable>
+      ))}
+      <Pressable onPress={() => router.replace("/accounts" as Href)} style={styles.accRow} accessibilityRole="link">
+        <Plus size={14} color={colors.muted} />
+        <AppText variant="caption" color="muted">Add account</AppText>
+      </Pressable>
     </View>
   );
 }
@@ -93,5 +124,7 @@ const styles = StyleSheet.create({
   indicator: { width: 3, height: 20, borderRadius: 2, marginRight: spacing.xs },
   footer: { borderTopWidth: 1, paddingTop: spacing.lg, gap: spacing.lg, paddingHorizontal: spacing.sm },
   footerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+  accRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm, height: 30 },
+  accDot: { width: 8, height: 8, borderRadius: 4 },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
 });

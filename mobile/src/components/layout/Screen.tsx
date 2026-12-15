@@ -29,7 +29,7 @@ export function Screen({ title, subtitle, right, children }: Props) {
         <View
           style={[
             styles.container,
-            { maxWidth: isDesktop ? 1080 : 720, padding: isDesktop ? spacing.xxl : spacing.lg },
+            { maxWidth: isDesktop ? 1140 : 720, padding: isDesktop ? spacing.xxl : spacing.lg },
           ]}
         >
           {(title || right) && (
