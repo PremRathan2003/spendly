@@ -14,7 +14,7 @@ const MENU_W = 264;
  * Your name + avatar. Tap it for a small menu: settings, dark mode, report a problem, log out.
  * `compact` = just the avatar, menu opens downwards (phone header).
  */
-export function ProfileMenu({ compact }: { compact?: boolean }) {
+export function ProfileMenu({ compact, iconOnly }: { compact?: boolean; iconOnly?: boolean }) {
   const { colors, isDark, setMode } = useTheme();
   const { user, signOut } = useAuth();
   const name = useDisplayName();
@@ -37,16 +37,19 @@ export function ProfileMenu({ compact }: { compact?: boolean }) {
 
   const menuPos = compact
     ? { top: pos.y + pos.h + 8, left: Math.max(8, pos.x + pos.w - MENU_W), width: MENU_W }
-    : { bottom: winH - pos.y + 8, left: pos.x, width: Math.max(MENU_W, pos.w) };
+    : iconOnly
+      ? { bottom: winH - pos.y - pos.h, left: pos.x + pos.w + 12, width: MENU_W }
+      : { bottom: winH - pos.y + 8, left: pos.x, width: Math.max(MENU_W, pos.w) };
+  const avatarOnly = compact || iconOnly;
 
   return (
     <>
       <Pressable ref={anchor} onPress={show} accessibilityRole="button" accessibilityLabel="Account menu"
         style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
-          compact ? { borderRadius: 999 } : [styles.trigger, { borderColor: colors.border }],
-          { backgroundColor: compact ? "transparent" : open || hovered ? colors.surfaceAlt : "transparent", opacity: pressed ? 0.85 : 1 },
+          avatarOnly ? { borderRadius: 999 } : [styles.trigger, { borderColor: colors.border }],
+          { backgroundColor: avatarOnly ? "transparent" : open || hovered ? colors.surfaceAlt : "transparent", opacity: pressed ? 0.85 : 1 },
         ]}>
-        {compact ? avatar(36) : (
+        {avatarOnly ? avatar(36) : (
           <>
             {avatar(34)}
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -64,7 +67,7 @@ export function ProfileMenu({ compact }: { compact?: boolean }) {
           backgroundColor: colors.surface, borderColor: colors.border,
           ...(Platform.OS === "web" ? { boxShadow: "0 12px 32px rgba(0,0,0,0.28)" } : { shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 20, elevation: 12 }),
         }]}>
-          {compact && (
+          {avatarOnly && (
             <View style={[styles.head, { borderBottomColor: colors.border }]}>
               <AppText variant="subtitle" numberOfLines={1}>{name}</AppText>
               <AppText variant="caption" color="muted" numberOfLines={1}>{user?.email ?? ""}</AppText>
