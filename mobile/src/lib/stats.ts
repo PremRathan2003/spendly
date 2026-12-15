@@ -1,5 +1,6 @@
 import type { CategoryKey, Txn } from "@/data/types";
 import { currentMonthKey, monthKey, monthShort, shiftMonth } from "./date";
+import { NOT_COUNTED } from "@/constants/categories";
 
 export function monthTotals(txns: Txn[], key: string, uptoDay = 31) {
   let income = 0;
@@ -7,6 +8,7 @@ export function monthTotals(txns: Txn[], key: string, uptoDay = 31) {
   for (const t of txns) {
     if (monthKey(t.date) !== key) continue;
     if (Number(t.date.slice(8, 10)) > uptoDay) continue;
+    if (NOT_COUNTED.includes(t.category)) continue;
     if (t.amount >= 0) income += t.amount;
     else expenses += -t.amount;
   }
@@ -16,7 +18,7 @@ export function monthTotals(txns: Txn[], key: string, uptoDay = 31) {
 export function spendByCategory(txns: Txn[], key: string) {
   const map = new Map<CategoryKey, number>();
   for (const t of txns) {
-    if (t.amount >= 0 || monthKey(t.date) !== key) continue;
+    if (t.amount >= 0 || monthKey(t.date) !== key || NOT_COUNTED.includes(t.category)) continue;
     map.set(t.category, (map.get(t.category) ?? 0) - t.amount);
   }
   return [...map.entries()]

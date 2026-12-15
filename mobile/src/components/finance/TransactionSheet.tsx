@@ -25,27 +25,29 @@ export function TransactionSheet({ txn, onClose }: { txn: Txn | null; onClose: (
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
     if (txn) setCategory(txn.category);
     setConfirming(false);
     setError(null);
-    setSaved(false);
+    setSaved(null);
   }, [txn]);
 
   if (!txn) return null;
   const account = accounts.find((a) => a.id === txn.accountId);
   const fromBank = txn.source === "bank";
-  const cats: CategoryKey[] = txn.amount > 0 ? ["income", "other"] : EXPENSE_CATEGORIES;
+  const cats: CategoryKey[] = txn.amount > 0 ? ["income", "transfers", "other"] : [...EXPENSE_CATEGORIES, "transfers"];
 
   const changeCategory = async (c: CategoryKey) => {
     const prev = category;
     setCategory(c);
     setError(null);
     try {
-      await updateTransaction(txn.id, { category: c });
-      setSaved(true);
+      const applied = await updateTransaction(txn.id, { category: c });
+      setSaved(applied > 0
+        ? `✓ Saved · also applied to ${applied} other ${applied === 1 ? "transaction" : "transactions"} from ${txn.description}`
+        : fromBank ? "✓ Saved · future ones from this merchant too" : "✓ Saved");
     } catch (e) {
       setCategory(prev);
       setError(errorMessage(e));
@@ -82,7 +84,7 @@ export function TransactionSheet({ txn, onClose }: { txn: Txn | null; onClose: (
       <View style={{ gap: spacing.sm }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <AppText variant="caption" color="muted">Category</AppText>
-          {saved && <AppText variant="caption" color="success">✓ Saved</AppText>}
+          {saved && <AppText variant="caption" color="success" style={{ flexShrink: 1, textAlign: "right" }}>{saved}</AppText>}
         </View>
         <View style={styles.wrap}>
           {cats.map((c) => {

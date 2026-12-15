@@ -73,3 +73,15 @@ class Budget(Base):
     monthly_limit: Mapped[Decimal] = mapped_column(Numeric(12, 2))
 
     __table_args__ = (UniqueConstraint("user_id", "category", name="uq_budgets_user_category"),)
+
+
+class MerchantRule(Base):
+    """Learned from the user: 'transactions from this merchant belong in this category'."""
+    __tablename__ = "merchant_rules"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    merchant: Mapped[str] = mapped_column(String(140))  # normalised description
+    category: Mapped[str] = mapped_column(String(20))
+
+    __table_args__ = (UniqueConstraint("user_id", "merchant", name="uq_merchant_rules_user_merchant"),)

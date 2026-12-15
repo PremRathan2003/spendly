@@ -6,7 +6,7 @@ from cryptography.fernet import InvalidToken
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import Account, BankConnection, Transaction
+from ..models import Account, BankConnection, MerchantRule, Transaction
 from . import enablebanking as eb
 from .categorise import categorise
 from .crypto import decrypt
@@ -49,6 +49,7 @@ def sync_connection(db: Session, conn: BankConnection, days: int = 90) -> int:
     """Pull accounts, balances and recent transactions for one bank. Returns how many new transactions were saved."""
     sid = session_id(conn)
     uids = eb.get_session(sid).get("accounts", [])
+    rules = dict(db.execute(select(MerchantRule.merchant, MerchantRule.category).where(MerchantRule.user_id == conn.user_id)).all())
     since = dt.date.today() - dt.timedelta(days=days)
     new_count = 0
 
@@ -76,7 +77,7 @@ def sync_connection(db: Session, conn: BankConnection, days: int = 90) -> int:
                 continue
             seen.add(ext)
             db.add(Transaction(user_id=conn.user_id, account_id=acc.id, external_id=ext, source="bank",
-                               date=day, description=desc, amount=amount, category=categorise(desc, float(amount))))
+                               date=day, description=desc, amount=amount, category=categorise(desc, float(amount), rules)))
             new_count += 1
         db.flush()
 

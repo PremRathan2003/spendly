@@ -1,6 +1,6 @@
 export type CategoryKey =
   | "groceries" | "eatingOut" | "transport" | "rent" | "bills"
-  | "subscriptions" | "shopping" | "income" | "other";
+  | "subscriptions" | "shopping" | "income" | "transfers" | "other";
 
 export type Txn = {
   id: string;

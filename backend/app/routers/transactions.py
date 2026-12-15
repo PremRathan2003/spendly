@@ -2,12 +2,13 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..auth import CurrentUser, current_user
 from ..db import get_db
-from ..models import Account, Transaction
+from ..models import Account, MerchantRule, Transaction
+from ..services.categorise import normalise
 from ..schemas import TxnIn, TxnOut, TxnUpdate
 from ..utils import month_range
 
@@ -74,9 +75,28 @@ def update_transaction(txn_id: uuid.UUID, body: TxnUpdate, user: CurrentUser = D
         raise HTTPException(422, "amount can't be 0")
     for k, v in changes.items():
         setattr(t, k, v)
+
+    applied = 0
+    if "category" in changes and t.source == "bank":
+        # remember this merchant → category, and fix its other bank transactions too
+        key = normalise(t.description)
+        rule = db.scalar(select(MerchantRule).where(MerchantRule.user_id == user.id, MerchantRule.merchant == key))
+        if rule:
+            rule.category = changes["category"]
+        else:
+            db.add(MerchantRule(user_id=user.id, merchant=key, category=changes["category"]))
+        same = [x for x in db.scalars(select(Transaction).where(
+            Transaction.user_id == user.id, Transaction.source == "bank", Transaction.id != t.id)).all()
+            if normalise(x.description) == key and x.category != changes["category"]]
+        for x in same:
+            x.category = changes["category"]
+        applied = len(same)
+
     db.commit()
     db.refresh(t)
-    return t
+    out = TxnOut.model_validate(t)
+    out.applied_to = applied
+    return out
 
 
 @router.delete("/{txn_id}", status_code=204)

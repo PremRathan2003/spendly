@@ -34,7 +34,7 @@ export function AddTransactionSheet({ visible, onClose }: { visible: boolean; on
 
   const value = parseFloat(amount.replace(",", "."));
   const valid = !Number.isNaN(value) && value > 0 && description.trim().length > 0 && !!accountId;
-  const cats: CategoryKey[] = kind === "expense" ? EXPENSE_CATEGORIES : ["income", "other"];
+  const cats: CategoryKey[] = kind === "expense" ? EXPENSE_CATEGORIES : ["income", "transfers", "other"];
 
   const switchKind = (k: "expense" | "income") => {
     setKind(k);

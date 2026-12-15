@@ -20,7 +20,8 @@ def summary(
     """Everything the dashboard needs in one call: totals, spend by category, last 6 months."""
     key = month or this_month()
     start, end = month_range(key)
-    in_month = (Transaction.user_id == user.id, Transaction.date >= start, Transaction.date < end)
+    in_month = (Transaction.user_id == user.id, Transaction.date >= start, Transaction.date < end,
+                Transaction.category != "transfers")
 
     income, expenses = db.execute(
         select(
@@ -43,7 +44,7 @@ def summary(
         db.execute(
             select(month_col, func.sum(-Transaction.amount))
             .where(Transaction.user_id == user.id, Transaction.date >= six_start, Transaction.date < end,
-                   Transaction.amount < 0)
+                   Transaction.amount < 0, Transaction.category != "transfers")
             .group_by(month_col)
         ).all()
     )

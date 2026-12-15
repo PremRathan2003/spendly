@@ -18,7 +18,7 @@ import { errorMessage } from "@/lib/api";
 export function BudgetSheet({ visible, editing, onClose }: { visible: boolean; editing: Budget | null; onClose: () => void }) {
   const { colors } = useTheme();
   const { budgets, setBudget, deleteBudget } = useData();
-  const available = EXPENSE_CATEGORIES.filter((c) => c !== "rent" && !budgets.some((b) => b.category === c));
+  const available = EXPENSE_CATEGORIES.filter((c) => c !== "rent" && c !== "other" && !budgets.some((b) => b.category === c));
   const [category, setCategory] = useState<CategoryKey | null>(null);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState<"save" | "delete" | null>(null);

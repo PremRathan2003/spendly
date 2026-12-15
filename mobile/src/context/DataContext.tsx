@@ -33,7 +33,7 @@ type DataValue = {
   refresh: () => Promise<void>;
   addTransaction: (t: Omit<Txn, "id">) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
-  updateTransaction: (id: string, changes: { category?: CategoryKey; description?: string }) => Promise<void>;
+  updateTransaction: (id: string, changes: { category?: CategoryKey; description?: string }) => Promise<number>;
   setBudget: (category: CategoryKey, limit: number) => Promise<void>;
   deleteBudget: (category: CategoryKey) => Promise<void>;
   exportData: () => Promise<unknown>;
@@ -151,12 +151,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return { ...x, ...changes };
     }));
     try {
-      await api(`/transactions/${id}`, { method: "PATCH", body: changes });
+      const res = await api<{ applied_to?: number }>(`/transactions/${id}`, { method: "PATCH", body: changes });
+      const applied = res?.applied_to ?? 0;
+      if (applied > 0) await load("refresh"); // other transactions from this merchant changed too
+      return applied;
     } catch (e) {
       if (before) setTransactions((prev) => prev.map((x) => (x.id === id ? (before as Txn) : x)));
       throw e;
     }
-  }, []);
+  }, [load]);
 
   const deleteBudget = useCallback(async (category: CategoryKey) => {
     await api(`/budgets/${category}`, { method: "DELETE" });

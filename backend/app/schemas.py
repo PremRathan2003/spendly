@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 CategoryKey = Literal[
-    "groceries", "eatingOut", "transport", "rent", "bills", "subscriptions", "shopping", "income", "other"
+    "groceries", "eatingOut", "transport", "rent", "bills", "subscriptions", "shopping", "income", "transfers", "other"
 ]
 
 
@@ -58,6 +58,7 @@ class TxnOut(BaseModel):
     category: str
     account_id: uuid.UUID
     source: str
+    applied_to: int = 0  # after a category change: how many other transactions from the same merchant were updated too
 
 
 class BudgetIn(BaseModel):
