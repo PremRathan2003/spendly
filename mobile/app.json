@@ -58,6 +58,17 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#0B0F14"
+    "backgroundColor": "#0B0F14",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f345ff65-8d21-44db-8c9f-de11034b6403"
+      }
+    },
+    "owner": "prem200312"
   }
 }

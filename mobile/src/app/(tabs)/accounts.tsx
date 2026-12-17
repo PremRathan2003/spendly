@@ -5,6 +5,7 @@ import { Landmark, Plus, RefreshCw, ShieldCheck, Unlink } from "lucide-react-nat
 import { Screen } from "@/components/layout/Screen";
 import { AccountSheet } from "@/components/finance/AccountSheet";
 import { InviteCards } from "@/components/finance/InviteCards";
+import { DemoBanner } from "@/components/finance/DemoBanner";
 import { typeIcon } from "@/constants/accountTypes";
 import type { Account } from "@/data/types";
 import { BankPickerSheet } from "@/components/finance/BankPickerSheet";
@@ -70,6 +71,7 @@ export default function Accounts() {
         icon={<Plus size={18} color={colors.text} />} />}>
       {notice && <Notice tone={notice.tone} text={notice.text} />}
       <InviteCards />
+      <DemoBanner />
 
       <Card>
         <AppText variant="label" color="muted">Across all accounts</AppText>
@@ -94,7 +96,7 @@ export default function Accounts() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText variant="subtitle" style={{ fontSize: 15 }} numberOfLines={1}>{a.name}</AppText>
                 <AppText variant="caption" color="muted" numberOfLines={1}>
-                  {a.type} · {a.source === "bank" ? "Synced from bank" : (a.members ?? 0) > 0 ? `Shared · ${a.members} people${a.role === "member" ? " · not yours" : ""}` : "Manual"}
+                  {a.type} · {a.isDemo ? "Sample data" : a.source === "bank" ? "Synced from bank" : (a.members ?? 0) > 0 ? `Shared · ${a.members} people${a.role === "member" ? " · not yours" : ""}` : "Manual"}
                 </AppText>
               </View>
               <AppText variant="subtitle" numeric color={a.balance < 0 ? "danger" : "text"}>{formatEUR(a.balance)}</AppText>

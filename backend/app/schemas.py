@@ -57,6 +57,7 @@ class AccountOut(BaseModel):
     balance: float
     role: str = "owner"  # owner | member (a shared wallet someone else owns)
     members: int = 0     # people in the wallet when shared (0 = not shared)
+    is_demo: bool = False
 
 
 class TxnIn(BaseModel):

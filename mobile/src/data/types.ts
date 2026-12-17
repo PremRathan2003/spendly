@@ -22,6 +22,7 @@ export type Account = {
   id: string; name: string; type: string; balance: number; color: string; source?: "manual" | "bank";
   role?: "owner" | "member"; // member = a shared wallet someone else owns
   members?: number;          // people in it when shared (0 = private)
+  isDemo?: boolean;          // created by "Try sample data"
 };
 export type Invite = { id: string; accountName: string; invitedBy: string };
 export type Member = { id: string; email: string; role: "owner" | "member"; status: "pending" | "active"; isMe: boolean };

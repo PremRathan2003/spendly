@@ -9,12 +9,12 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "./AuthContext";
 
 // Shapes returned by the FastAPI backend (snake_case)
-type ApiAccount = { id: string; name: string; type: string; color: string; source: string; balance: number; role?: string; members?: number };
+type ApiAccount = { id: string; name: string; type: string; color: string; source: string; balance: number; role?: string; members?: number; is_demo?: boolean };
 type ApiTxn = { id: string; date: string; description: string; amount: number; category: CategoryKey; account_id: string; source: string; labels?: string[]; author?: string | null };
 type ApiBudget = { category: CategoryKey; monthly_limit: number };
 type ApiBank = { id: string; provider_name: string; last_synced_at: string | null; accounts: number };
 
-const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color, source: a.source === "bank" ? "bank" : "manual", role: a.role === "member" ? "member" : "owner", members: a.members ?? 0 });
+const toAccount = (a: ApiAccount): Account => ({ id: a.id, name: a.name, type: a.type, balance: a.balance, color: a.color, source: a.source === "bank" ? "bank" : "manual", role: a.role === "member" ? "member" : "owner", members: a.members ?? 0, isDemo: !!a.is_demo });
 const toBank = (b: ApiBank): Bank => ({ id: b.id, providerName: b.provider_name, lastSyncedAt: b.last_synced_at, accounts: b.accounts });
 const toTxn = (t: ApiTxn): Txn => ({ id: t.id, date: t.date, description: t.description, amount: t.amount, category: t.category, accountId: t.account_id, source: t.source === "bank" ? "bank" : "manual", labels: t.labels ?? [], author: t.author ?? null });
 const toBudget = (b: ApiBudget): Budget => ({ category: b.category, limit: b.monthly_limit });
@@ -68,6 +68,7 @@ type DataValue = {
   deleteAllData: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   startWithDemoData: () => Promise<void>;
+  removeDemoData: () => Promise<void>;
   startFresh: () => Promise<void>;
   listBankProviders: () => Promise<BankProvider[]>;
   connectBank: (bank: string, country: string) => Promise<void>;
@@ -303,6 +304,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await load("refresh");
   }, [load]);
 
+  const removeDemoData = useCallback(async () => {
+    await api("/me/demo-data", { method: "DELETE" });
+    await load("refresh");
+  }, [load]);
+
   const startFresh = useCallback(async () => {
     await api("/accounts", { method: "POST", body: { name: "Wallet", type: "Cash", color: "#22C55E" } });
     await load("refresh");
@@ -346,7 +352,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         categories, cat, expenseKeys, incomeKeys, createCategory, updateCategory, deleteCategory, scanReceipt,
         invites, acceptInvite, declineInvite, listMembers, inviteMember, removeMember,
         refresh, addTransaction, deleteTransaction, updateTransaction, setBudget, deleteBudget,
-        exportData, deleteAllData, deleteAccount, startWithDemoData, startFresh,
+        exportData, deleteAllData, deleteAccount, startWithDemoData, removeDemoData, startFresh,
         listBankProviders, connectBank, syncBanks, disconnectBank,
       }}
     >

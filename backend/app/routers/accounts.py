@@ -17,7 +17,7 @@ router = APIRouter(prefix="/accounts", tags=["accounts"])
 def _to_out(a: Account, txn_sum: Decimal, user: CurrentUser, members: int = 0) -> AccountOut:
     return AccountOut(id=a.id, name=a.name, type=a.type, color=a.color, source=a.source,
                       balance=float(a.opening_balance + txn_sum),
-                      role="owner" if a.user_id == user.id else "member", members=members)
+                      role="owner" if a.user_id == user.id else "member", members=members, is_demo=a.is_demo)
 
 
 def _member_counts(db: Session, ids) -> dict:

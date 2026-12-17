@@ -36,13 +36,14 @@ const sections: { h: string; p: string[] }[] = [
   ]},
   { h: "How long we keep it", p: [
     "Until you delete it. Bank access expires automatically after 90 days unless you renew it.",
-    "More → \"Delete all my data\" permanently erases your accounts, transactions and budgets straight away and withdraws any bank consent.",
+    "To delete your account: open Spendly (app or website), go to Settings → \"Delete data or account\" → \"Delete my account permanently\". This permanently erases your login, accounts, transactions, budgets, plans, categories and shared-wallet memberships straight away, and withdraws any bank consent. Choose \"Delete my data, keep my login\" instead to keep your login and start again.",
+    "Can't log in? Email us from the address you signed up with and we'll delete your account and data within 30 days.",
   ]},
   { h: "Security", p: [
     "All traffic uses HTTPS. Bank access tokens are encrypted in our database, and each user can only ever access their own data.",
   ]},
   { h: "Your rights", p: [
-    "Under GDPR you can access, export, correct or delete your data, object to or restrict processing, and withdraw consent. Use More → \"Export my data\" or \"Delete all my data\", or email us.",
+    "Under GDPR you can access, export, correct or delete your data, object to or restrict processing, and withdraw consent. Use Settings → \"Export my data\" or \"Delete data or account\", or email us.",
     "You can also complain to the Data Protection Commission (Ireland) at dataprotection.ie.",
   ]},
   { h: "Children", p: ["Spendly is not intended for anyone under 18."] },

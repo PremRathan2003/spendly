@@ -37,6 +37,7 @@ class Account(Base):
     # balance = opening_balance + sum of this account's transactions
     opening_balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
     source: Mapped[str] = mapped_column(String(10), default="manual")  # manual | bank
+    is_demo: Mapped[bool] = mapped_column(default=False, server_default="false")  # created by "Try sample data"
     connection_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("bank_connections.id", ondelete="CASCADE"), nullable=True
     )
@@ -55,6 +56,7 @@ class Transaction(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))  # negative = expense
     category: Mapped[str] = mapped_column(String(20), default="other")
     source: Mapped[str] = mapped_column(String(10), default="manual")  # manual | bank
+    is_demo: Mapped[bool] = mapped_column(default=False, server_default="false")  # created by "Try sample data"
     external_id: Mapped[str | None] = mapped_column(String(120), nullable=True)  # bank's id, for de-duplication
     labels: Mapped[str] = mapped_column(String(200), default="", server_default="")  # comma-separated tags
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

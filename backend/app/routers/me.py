@@ -88,6 +88,13 @@ def delete_my_data(user: CurrentUser = Depends(current_user), db: Session = Depe
     db.commit()
 
 
+@router.delete("/demo-data", status_code=204)
+def remove_demo_data(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Remove the sample accounts (and their transactions) created by 'Try sample data'. Real data is untouched."""
+    db.execute(delete(Account).where(Account.user_id == user.id, Account.is_demo.is_(True)))
+    db.commit()
+
+
 @router.post("/demo-data", status_code=201)
 def add_demo_data(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     """Fill an empty account with ~7 months of realistic demo data (for testing and screenshots)."""
@@ -99,7 +106,7 @@ def add_demo_data(user: CurrentUser = Depends(current_user), db: Session = Depen
         "revolut": ("Revolut", "Personal", "#3B82F6", Decimal("312.60")),
         "boi": ("Bank of Ireland", "Savings", "#0EA5E9", Decimal("4200.00")),
     }
-    accounts = {k: Account(user_id=user.id, name=n, type=t, color=c) for k, (n, t, c, _) in targets.items()}
+    accounts = {k: Account(user_id=user.id, name=n, type=t, color=c, is_demo=True) for k, (n, t, c, _) in targets.items()}
     db.add_all(accounts.values())
     db.flush()  # gives the accounts their ids
 
@@ -143,9 +150,13 @@ def add_demo_data(user: CurrentUser = Depends(current_user), db: Session = Depen
         acc.opening_balance = targets[key][3] - spent
 
     db.add_all(txns)
-    db.add_all([
+    # Keep any budgets the user already set; only add the missing demo ones.
+    have = set(db.scalars(select(Budget.category).where(Budget.user_id == user.id)).all())
+    new_budgets = [
         Budget(user_id=user.id, category=c, monthly_limit=Decimal(v))
         for c, v in [("groceries", 300), ("eatingOut", 120), ("transport", 100), ("subscriptions", 40), ("shopping", 150)]
-    ])
+        if c not in have
+    ]
+    db.add_all(new_budgets)
     db.commit()
-    return {"accounts": len(accounts), "transactions": len(txns), "budgets": 5}
+    return {"accounts": len(accounts), "transactions": len(txns), "budgets": len(new_budgets)}

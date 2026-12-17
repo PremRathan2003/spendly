@@ -11,6 +11,7 @@ import { CategoryIcon } from "@/components/finance/CategoryIcon";
 import { DashCard, Delta } from "@/components/finance/DashCard";
 import { ReviewSheet } from "@/components/finance/ReviewSheet";
 import { InviteCards } from "@/components/finance/InviteCards";
+import { DemoBanner } from "@/components/finance/DemoBanner";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { TransactionSheet } from "@/components/finance/TransactionSheet";
 import { Welcome } from "@/components/finance/Welcome";
@@ -90,6 +91,7 @@ export default function Home() {
         <Segmented options={PERIODS} value={periodKey} onChange={setPeriodKey} stretch={!isDesktop} />
 
         <InviteCards />
+        <DemoBanner />
 
         {/* Hero: balance + the three numbers that matter */}
         <Card style={{ padding: isDesktop ? spacing.xxl : spacing.lg, gap: spacing.xl }}>
